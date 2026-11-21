@@ -131,34 +131,22 @@ describe('Arcane Bazaar app', () => {
         expect(screen.getByRole('textbox', { name: 'Search items' })).toHaveValue('Rope')
     })
 
-    it('opens Merchant over the catalog without replacing its state and restores focus', async () => {
+    it('opens Merchant as a dedicated route and restores catalog preferences', async () => {
         const user = userEvent.setup()
         renderApp()
         await screen.findByRole('table')
-        const search = screen.getByRole('textbox', { name: 'Search items' })
-        await user.type(search, 'Rope')
-        const merchant = screen.getByRole('link', { name: 'Merchant' })
-        await user.click(merchant)
-        expect(screen.getByRole('dialog', { name: 'Merchant' })).toHaveTextContent('Coming Soon')
-        expect(screen.getByLabelText('Current path')).toHaveTextContent('/catalog')
-        await user.keyboard('{Escape}')
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-        expect(merchant).toHaveFocus()
-        expect(screen.getByRole('textbox', { name: 'Search items' })).toBe(search)
-        expect(search).toHaveValue('Rope')
+        await user.type(screen.getByRole('textbox', { name: 'Search items' }), 'Rope')
+        await user.click(screen.getByRole('link', { name: 'Merchant' }))
+        expect(await screen.findByRole('heading', { name: 'Merchant', level: 1 })).toBeInTheDocument()
+        expect(screen.getByLabelText('Current path')).toHaveTextContent('/merchant')
+        await user.click(screen.getByRole('link', { name: 'Catalog' }))
+        expect(await screen.findByRole('textbox', { name: 'Search items' })).toHaveValue('Rope')
     })
 
-    it('opens a one-time Merchant notice on Home for direct access', async () => {
-        const user = userEvent.setup()
+    it('renders Merchant on direct access', async () => {
         renderApp(['/merchant'])
-        expect(await screen.findByRole('dialog', { name: 'Merchant' })).toBeInTheDocument()
-        expect(screen.getByLabelText('Current path')).toHaveTextContent(/^\/$/)
-        expect(within(screen.getByRole('main', { name: 'Home' })).getByRole('heading', { level: 1 })).toHaveTextContent('Your item marketplace for D&D adventures')
-        await user.click(screen.getByRole('button', { name: 'Close merchant' }))
-        await user.click(screen.getByRole('link', { name: 'Catalog' }))
-        await screen.findByRole('table')
-        await user.click(screen.getByRole('link', { name: 'Home' }))
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'Merchant', level: 1 })).toBeInTheDocument()
+        expect(screen.getByLabelText('Current path')).toHaveTextContent('/merchant')
     })
 
     it('renders the catalog directly at its canonical route', async () => {

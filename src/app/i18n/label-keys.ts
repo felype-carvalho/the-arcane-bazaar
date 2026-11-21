@@ -132,5 +132,5 @@ export const labelKeys = {
     "The backup contains invalid catalog filters.": "errors.backupFilters",
     "The backup has no Default profile or a missing active profile.": "errors.backupActiveProfile",
     "Select a JSON file.": "errors.jsonFileRequired",
-    "The JSON file is too large (maximum 1 MB).": "errors.fileTooLarge"
+    "The JSON file is too large (maximum 20 MB).": "errors.fileTooLarge"
 } as const satisfies Readonly<Record<string, InterfaceKey>>

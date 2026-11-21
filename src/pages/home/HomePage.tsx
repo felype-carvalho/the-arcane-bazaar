@@ -71,6 +71,7 @@ export function HomePage() {
                 <section aria-labelledby="home-merchant" className="flex flex-wrap items-center gap-5 rounded-lg border border-slate-600/50 bg-panel px-6 py-5 sm:gap-7">
                     <Scale size={48} className="shrink-0 text-slate-500" aria-hidden="true" />
                     <div className="min-w-0 flex-1 basis-56"><h2 id="home-merchant" className="font-serif text-2xl font-semibold">{t('home.merchantTitle')}</h2><p className="mt-1 text-sm leading-relaxed text-silver">{t('home.merchantDescription')}</p></div>
+                    <Link className="secondary-button" to="/merchant">{t('merchant.view')}</Link>
                 </section>
             </div>
             <section aria-labelledby="home-next-adventure" className="relative isolate mt-6 flex min-h-[340px] flex-col items-center justify-center px-5 py-8 text-center sm:min-h-[300px]">

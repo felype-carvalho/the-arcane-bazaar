@@ -1,3 +1,4 @@
+import type { Merchant } from '@/features/merchant/types'
 import type { MeasurementPreferences } from '@/features/measurements/types'
 import type { ItemFilters, SortDirection, SortKey } from '@/features/catalog/types'
 
@@ -18,6 +19,7 @@ export interface Profile {
     name: string
     settings: AppSettings
     catalog: CatalogPreferences
+    merchants?: Merchant[]
 }
 
 export interface ProfileState {
@@ -54,5 +56,6 @@ export interface SettingsContextValue {
     renameProfile: (id: string, name: string) => Promise<void>
     deleteProfile: (id: string) => Promise<void>
     selectProfile: (id: string) => Promise<void>
+    updateMerchants: (merchants: Merchant[]) => Promise<void>
     updateCatalog: (catalog: CatalogPreferences) => void
 }

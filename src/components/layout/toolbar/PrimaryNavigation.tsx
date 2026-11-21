@@ -1,15 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { BookOpen, House, Menu, Store } from 'lucide-react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { useInterfaceTranslation } from '@/app/i18n'
-
-interface PrimaryNavigationProps {
-    onMerchantOpen: () => void
-}
 
 const linkClassName = 'flex items-center gap-2 rounded px-3 py-2 text-xs transition-colors hover:bg-white/5 hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-gold'
 
-export function PrimaryNavigation({ onMerchantOpen }: PrimaryNavigationProps) {
+export function PrimaryNavigation() {
     const { t } = useInterfaceTranslation()
     const location = useLocation()
     const [isOpen, setIsOpen] = useState(false)
@@ -71,14 +67,9 @@ export function PrimaryNavigation({ onMerchantOpen }: PrimaryNavigationProps) {
                 <NavLink to="/catalog" onClick={closeNavigation} className={({ isActive }) => `${linkClassName} ${isActive ? 'bg-gold/10 text-gold-bright' : 'text-muted'}`}>
                     <BookOpen size={16} aria-hidden="true" />{t('navigation.catalog')}
                 </NavLink>
-                <Link to="/merchant" className={`${linkClassName} text-muted`} onClick={(event) => {
-                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                    event.preventDefault()
-                    closeNavigation()
-                    onMerchantOpen()
-                }}>
+                <NavLink to="/merchant" onClick={closeNavigation} className={({ isActive }) => `${linkClassName} ${isActive ? 'bg-gold/10 text-gold-bright' : 'text-muted'}`}>
                     <Store size={16} aria-hidden="true" />{t('navigation.merchant')}
-                </Link>
+                </NavLink>
             </nav>
         </div>
     )

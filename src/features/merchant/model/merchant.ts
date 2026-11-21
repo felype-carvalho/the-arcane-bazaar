@@ -1,0 +1,114 @@
+import type { Category, Item, PricingModifiers } from '@/features/catalog/types'
+import { calculatePricing, DEFAULT_MODIFIERS, ECONOMY_OPTIONS, MARKET_OPTIONS, REPUTATION_OPTIONS, NEGOTIATION_OPTIONS, MAGIC_FREQUENCY_OPTIONS } from '@/features/catalog/model/pricing'
+import { CurrencyConverter } from '@/features/catalog/model/currency'
+import { itemName, itemText } from '@/features/catalog/model/item-translations'
+import type { Merchant, MerchantGenerationSettings, MerchantInventoryEntry, MerchantPublicSnapshot } from '../types'
+
+export const MAGIC_RARITIES = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary'] as const
+export const MAGIC_STOCK = [[6, 4, 1, 0, 0], [10, 17, 6, 1, 0], [3, 7, 11, 7, 2], [0, 0, 5, 11, 9]] as const
+export const SHOP_CATEGORIES: Record<string, readonly Category[]> = {
+    general: ['Adventuring Gear', 'Tool', 'Trade Good', 'Bag/Container', 'Food and Drink'],
+    adventure: ['Adventuring Gear', 'Ammunition', 'Bag/Container', 'Weapon', 'Armor'],
+    smith: ['Weapon', 'Armor', 'Ammunition', 'Tool'],
+    temple: ['Amulet', 'Potion', 'Spellcasting Focus', 'Scroll'],
+    alchemy: ['Potion', 'Poison', 'Explosive', 'Tool'],
+    arcane: ['Spellcasting Focus', 'Scroll', 'Staff / Rod', 'Tome', 'Wondrous'],
+    jewelry: ['Gem', 'Ring', 'Amulet'],
+    tailor: ['Apparel', 'Bag/Container', 'Armor'],
+    arts: ['Instrument', 'Tool'],
+    shady: ['Poison', 'Tool', 'Explosive'],
+    nautical: ['Vehicle', 'Adventuring Gear', 'Tool'],
+    food: ['Food and Drink'],
+    tattoo: ['Tattoo'],
+}
+export function createMerchant(): Merchant {
+    return { id: crypto.randomUUID(), name: '', alignment: 'unaligned', species: '', location: '', photo: '', cash: 0, showCash: false, inventory: [], updatedAt: new Date().toISOString(), generation: { shopType: 'general', level: 1, players: 5, mundaneCount: 20, variance: 20, modifiers: structuredClone(DEFAULT_MODIFIERS) } }
+}
+export function entryPrice(entry: MerchantInventoryEntry, modifiers: PricingModifiers): number | null {
+    return entry.manualPrice ?? calculatePricing(entry.item, modifiers)?.buyPrice ?? null
+}
+export function stockCash(entries: MerchantInventoryEntry[], modifiers: PricingModifiers): number {
+    return Math.round(CurrencyConverter.normalizeGp(entries.reduce((total, entry) => total + entry.quantity * (entryPrice(entry, modifiers) ?? 0), 0) * 0.1) * 100) / 100
+}
+export function createEntry(item: Item, custom = false): MerchantInventoryEntry {
+    return { id: crypto.randomUUID(), item: structuredClone(item), custom, quantity: 1, manualPrice: null }
+}
+export function customItem(name = ''): Item {
+    return { id: crypto.randomUUID(), name, icon: '', type: 'Common', rarity: 'None', category: 'Other', categories: ['Other'], subtype: '', availability: 'Available', basePriceGp: null, weight: '', description: '', tags: [], properties: [], attunement: false, source: '', edition: 'unspecified', origin: 'item' }
+}
+export function resolveFamilies(items: Item[]): Item[][] {
+    return items.map((item) => {
+        const versions = item.groupOptions?.map((option) => option.resolvedItem) ?? [item]
+        return versions.flatMap((version) => version.variantOptions?.map((option) => option.resolvedItem) ?? [version])
+    })
+}
+// Specific tools and general gear use stable ID suffixes rather than translated labels.
+const SHOP_ITEM_IDS: Record<string, readonly string[]> = {
+    temple: ['holy-water', 'holy-water-flask', 'healer-s-kit', 'herbalism-kit', 'amulet', 'emblem', 'reliquary', 'prayer-book', 'candle', 'incense', 'potion-of-healing', 'potion-of-greater-healing', 'potion-of-superior-healing', 'potion-of-supreme-healing'],
+    alchemy: ['alchemist-s-supplies', 'herbalism-kit', 'poisoner-s-kit', 'vial', 'acid-vial', 'acid', 'antitoxin', 'antitoxin-vial', 'flask', 'oil', 'oil-flask'],
+    shady: ['thieves-tools', 'disguise-kit', 'forgery-kit', 'poisoner-s-kit', 'caltrops', 'ball-bearings', 'crowbar', 'manacles'],
+    nautical: ['navigator-s-tools', 'fishing-tackle', 'rope', 'rope-hempen-50-feet', 'rope-silk-50-feet', 'grappling-hook', 'spyglass', 'net', 'block-and-tackle'],
+    arts: ['calligrapher-s-supplies', 'painter-s-supplies', 'glassblower-s-tools', 'potter-s-tools', 'weaver-s-tools', 'woodcarver-s-tools', 'dice-set', 'playing-card-set', 'dragonchess-set', 'three-dragon-ante-set'],
+    tailor: ['leather', 'studded-leather', 'hide', 'padded', 'weaver-s-tools', 'leatherworker-s-tools'],
+    smith: ['smith-s-tools', 'mason-s-tools', 'tinker-s-tools', 'hammer', 'crowbar', 'chain-10-feet', 'whetstone'],
+}
+export function matchesShop(item: Item, shop: string): boolean {
+    const explicit = SHOP_ITEM_IDS[shop]?.some((suffix) => item.id.endsWith('--' + suffix))
+    if (explicit) return true
+    if (!item.categories.some((category) => SHOP_CATEGORIES[shop]?.includes(category))) return false
+    if (shop === 'temple') return item.categories.some((category) => category === 'Amulet') || /holy|divine|healing/.test(item.subtype.toLowerCase())
+    if (['alchemy', 'shady', 'arts', 'smith'].includes(shop) && item.categories.includes('Tool')) return false
+    if (shop === 'nautical') return item.categories.includes('Vehicle') && /water|ship|boat/.test(item.subtype.toLowerCase())
+    if (shop === 'tailor' && item.categories.includes('Armor')) return /light|hide|leather/.test(item.subtype.toLowerCase())
+    return true
+}
+export function generateInventory(items: Item[], settings: MerchantGenerationSettings, random: () => number = Math.random) {
+    const families = resolveFamilies(items).map((family) => family.filter((item) => matchesShop(item, settings.shopType))).filter((family) => family.length)
+    const entries: MerchantInventoryEntry[] = []
+    const shortages: string[] = []
+    const used = new Set<string>()
+    const pick = <T,>(values: T[]): T => values[Math.floor(random() * values.length)]
+    const varying = (base: number) => Math.max(0, Math.round(base * (1 + (random() * 2 - 1) * settings.variance / 100)))
+    const draw = (pool: Item[][], count: number, key: string, repeat: boolean) => {
+        for (let index = 0; index < count; index++) {
+            const fresh = pool.map((family) => family.filter((item) => !used.has(item.id))).filter((family) => family.length)
+            const eligible = fresh.length ? fresh : repeat ? pool : []
+            if (!eligible.length) { shortages.push(`${key}: ${count - index}`); break }
+            const item = pick(pick(eligible))
+            used.add(item.id)
+            const existing = entries.find((entry) => entry.item.id === item.id)
+            if (existing) existing.quantity++
+            else entries.push(createEntry(item))
+        }
+    }
+    draw(families.map((family) => family.filter((item) => item.type === 'Common')).filter((family) => family.length), varying(settings.mundaneCount), 'Common', false)
+    const tier = settings.level <= 4 ? 0 : settings.level <= 10 ? 1 : settings.level <= 16 ? 2 : 3
+    MAGIC_RARITIES.forEach((rarity, index) => draw(families.map((family) => family.filter((item) => item.type === 'Magic' && item.rarity === rarity)).filter((family) => family.length), varying(MAGIC_STOCK[tier][index] * (1 + 0.1 * Math.max(0, settings.players - 5))), rarity, true))
+    return { entries, shortages }
+}
+export function publicSnapshot(merchant: Merchant, language: string): MerchantPublicSnapshot {
+    return { version: 1, name: merchant.name, alignment: merchant.alignment ?? '', species: merchant.species ?? merchant.race ?? '', location: merchant.location, photo: merchant.photo, ...(merchant.showCash ? { cash: merchant.cash } : {}), inventory: merchant.inventory.map((entry) => ({ item: { ...entry.item, groupOptions: undefined, variantOptions: undefined }, id: entry.id, name: entry.custom ? entry.item.name : itemName(entry.item, language), description: entry.custom ? entry.item.description : itemText(entry.item, entry.item.description, language), type: entry.item.type, rarity: entry.item.rarity, quantity: entry.quantity, price: entryPrice(entry, merchant.generation.modifiers) })) }
+}
+function validModifiers(modifiers: PricingModifiers): boolean {
+    return ECONOMY_OPTIONS.some((option) => option.value === modifiers.economy)
+        && MARKET_OPTIONS.some((option) => option.value === modifiers.market)
+        && REPUTATION_OPTIONS.some((option) => option.value === modifiers.reputation)
+        && NEGOTIATION_OPTIONS.some((option) => option.value === modifiers.negotiation)
+        && MAGIC_FREQUENCY_OPTIONS.some((option) => option.value === modifiers.magicFrequency)
+        && Array.isArray(modifiers.custom)
+        && modifiers.custom.every((modifier) => typeof modifier.id === 'string' && typeof modifier.name === 'string' && Number.isFinite(modifier.percent))
+}
+export function validItem(item: Item): boolean {
+    return typeof item.id === 'string' && typeof item.name === 'string' && typeof item.description === 'string'
+        && (item.type === 'Common' || item.type === 'Magic')
+        && ['None', ...MAGIC_RARITIES, 'Unknown', 'Varies', 'Artifact'].includes(item.rarity)
+        && ['icon', 'category', 'subtype', 'availability', 'weight', 'source', 'edition', 'origin'].every((key) => typeof item[key as keyof Item] === 'string')
+        && [item.categories, item.tags, item.properties].every((values) => Array.isArray(values) && values.every((value) => typeof value === 'string'))
+        && typeof item.attunement === 'boolean' && (item.basePriceGp === null || Number.isFinite(item.basePriceGp) && item.basePriceGp >= 0)
+}
+export function isMerchantList(value: unknown): value is Merchant[] {
+    if (!Array.isArray(value)) return false
+    try {
+        return value.every((merchant: Merchant) => typeof merchant.id === 'string' && validModifiers(merchant.generation.modifiers) && typeof merchant.name === 'string' && typeof merchant.location === 'string' && (merchant.alignment === undefined || typeof merchant.alignment === 'string') && (merchant.species === undefined || typeof merchant.species === 'string') && (merchant.race === undefined || typeof merchant.race === 'string') && typeof merchant.photo === 'string' && merchant.photo.length <= 280000 && /^(data:image\/(png|jpeg|webp);base64,|$)/.test(merchant.photo) && Number.isFinite(merchant.cash) && merchant.cash >= 0 && typeof merchant.showCash === 'boolean' && typeof merchant.updatedAt === 'string' && Number.isInteger(merchant.generation.level) && merchant.generation.level >= 1 && merchant.generation.level <= 20 && Number.isInteger(merchant.generation.players) && merchant.generation.players > 0 && Number.isInteger(merchant.generation.mundaneCount) && merchant.generation.mundaneCount >= 0 && Number.isFinite(merchant.generation.variance) && merchant.generation.variance >= 0 && merchant.generation.variance <= 100 && Object.hasOwn(SHOP_CATEGORIES, merchant.generation.shopType) && Array.isArray(merchant.inventory) && merchant.inventory.every((entry) => typeof entry.id === 'string' && validItem(entry.item) && typeof entry.custom === 'boolean' && Number.isSafeInteger(entry.quantity) && entry.quantity >= 0 && (entry.manualPrice === null || Number.isFinite(entry.manualPrice) && entry.manualPrice >= 0) && typeof entry.item.name === 'string' && typeof entry.item.description === 'string' && typeof entry.item.id === 'string' && (entry.item.type === 'Magic' || entry.item.type === 'Common') && Array.isArray(entry.item.categories) && (entryPrice(entry, merchant.generation.modifiers) === null || Number.isFinite(entryPrice(entry, merchant.generation.modifiers)))))
+    } catch { return false }
+}

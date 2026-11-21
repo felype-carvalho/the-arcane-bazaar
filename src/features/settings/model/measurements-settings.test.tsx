@@ -85,7 +85,7 @@ describe('profile measurement preferences', () => {
         const state = createDefaultProfileState()
         state.profiles[0].settings.measurements.weight = 'imperial'
         const backup = serializeSettingsBackup(state)
-        expect(JSON.parse(backup).version).toBe(2)
+        expect(JSON.parse(backup).version).toBe(3)
         expect(parseSettingsBackup(backup)).toEqual(state)
         const legacy = JSON.parse(backup)
         legacy.version = 1

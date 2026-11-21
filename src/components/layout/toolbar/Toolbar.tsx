@@ -4,11 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronLeft, Info, Languages, Menu, Settings, Swords } from 'lucide-react'
 import { SettingsModal } from '@/features/settings'
 import { SystemInfoModal } from './SystemInfoModal'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { MerchantNoticeModal } from '@/features/merchant'
 import { PrimaryNavigation } from './PrimaryNavigation'
 
-type ToolbarModal = 'settings' | 'about' | 'merchant' | null
+type ToolbarModal = 'settings' | 'about' | null
 
 const LANGUAGE_OPTIONS = [
     { value: 'en-US', label: 'English' },
@@ -17,8 +15,6 @@ const LANGUAGE_OPTIONS = [
 
 export function Toolbar() {
     const { t, language } = useInterfaceTranslation()
-    const location = useLocation()
-    const navigate = useNavigate()
     const [openModal, setOpenModal] = useState<ToolbarModal>(null)
     const [menuOpen, setMenuOpen] = useState(false)
     const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
@@ -30,13 +26,7 @@ export function Toolbar() {
     const focusLanguageMenuRef = useRef(false)
     const languageMenuId = useId()
 
-    useEffect(() => {
-        const state: unknown = location.state
-        if (location.pathname !== '/' || !state || typeof state !== 'object' || !('showMerchantNotice' in state) || state.showMerchantNotice !== true) return
-        setOpenModal('merchant')
-        const { showMerchantNotice: _, ...remainingState } = state
-        void navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: remainingState })
-    }, [location, navigate])
+
 
     useEffect(() => {
         if (languageMenuOpen && focusLanguageMenuRef.current) {
@@ -85,7 +75,7 @@ export function Toolbar() {
                         <h1 className="truncate font-display text-sm font-semibold tracking-wide text-gold-bright md:text-base">The Arcane Bazaar</h1>
                         <p className="mt-0.5 hidden text-[9px] tracking-wide text-violet-300/70 sm:block">{t("toolbar.subtitle")}</p>
                     </div>
-                    <PrimaryNavigation onMerchantOpen={() => openSelectedModal('merchant')} />
+                    <PrimaryNavigation />
                 </div>
                 <div className="flex shrink-0 items-center gap-2 text-muted">
                     <span className="hidden items-center gap-2 font-display text-[10px] uppercase tracking-[0.15em] lg:flex"><Swords size={17} /> D&amp;D 5.5e</span>
@@ -177,7 +167,6 @@ export function Toolbar() {
 
             {openModal === 'settings' && <SettingsModal onClose={() => setOpenModal(null)} />}
             {openModal === 'about' && <SystemInfoModal onClose={() => setOpenModal(null)} />}
-            {openModal === 'merchant' && <MerchantNoticeModal onClose={() => setOpenModal(null)} />}
         </>
     )
 }

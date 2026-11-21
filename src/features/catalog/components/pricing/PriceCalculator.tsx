@@ -1,18 +1,11 @@
+import { PricingModifierFields } from './PricingModifierFields'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { baseOptionName, baseOptionNameTooltip } from '../../model/item-translations'
-import { useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronDown, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { type Dispatch, type SetStateAction } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
 import { CurrencyDisplay } from './CurrencyDisplay'
-import {
-    calculatePricing,
-    ECONOMY_OPTIONS,
-    MAGIC_FREQUENCY_OPTIONS,
-    MARKET_OPTIONS,
-    NEGOTIATION_OPTIONS,
-    REPUTATION_OPTIONS,
-    type PricingModifierOption,
-} from '../../model/pricing'
+import { calculatePricing } from '../../model/pricing'
 import type { Item, PricingModifiers, VariantBaseOption } from '../../types'
 import { SourceChip } from '../item/SourceChip'
 import { CraftingTooltip } from './CraftingTooltip'
@@ -36,8 +29,6 @@ function PriceValue({ value }: { value: number | null | undefined }) {
 
 export function PriceCalculator({ item, effectiveItem, pendingSelection, selectedOption, modifiers, setModifiers, manualPrice, setManualPrice }: PriceCalculatorProps) {
     const { t, label, percent, language } = useInterfaceTranslation()
-    const [customName, setCustomName] = useState('')
-    const [customPercent, setCustomPercent] = useState('')
     const amounts: string[] = manualPrice.startsWith('[') ? JSON.parse(manualPrice) as string[] : [manualPrice, '', '']
     const numbers = amounts.map((value) => value === '' ? 0 : Number(value))
     const invalidAmount = numbers.some((value) => !Number.isFinite(value) || value < 0)
@@ -45,14 +36,6 @@ export function PriceCalculator({ item, effectiveItem, pendingSelection, selecte
     const pending = pendingSelection ?? (!effectiveItem && item.variantOptions ? 'baseItem' : undefined)
     const pricingItem = pending ? undefined : effectiveItem ?? item
     const result = pricingItem ? calculatePricing(pricingItem, modifiers, manualValue) : null
-
-    const addModifier = () => {
-        const percent = Number(customPercent)
-        if (!customName.trim() || !Number.isFinite(percent)) return
-        setModifiers((current) => ({ ...current, custom: [...current.custom, { id: crypto.randomUUID(), name: customName.trim(), percent }] }))
-        setCustomName('')
-        setCustomPercent('')
-    }
 
     return (
         <section className="border-t border-border px-5 py-5" aria-labelledby="calculator-title">
@@ -140,37 +123,7 @@ export function PriceCalculator({ item, effectiveItem, pendingSelection, selecte
                 <div className="mt-5 rounded border border-amber-400/20 bg-amber-400/5 p-3 text-[11px] leading-5 text-amber-100/70">{t("pricing.positivePriceHint")}</div>
             )}
 
-            <details className="breakdown group mt-3">
-                <summary>{t("pricing.modifiers")} <ChevronDown size={13} /></summary>
-                <div className="border-t border-border/70 px-3 py-3">
-                    <div className="grid grid-cols-1 gap-3">
-                        <SelectField label={t("pricing.economy")} value={modifiers.economy} onChange={(economy) => setModifiers((current) => ({ ...current, economy }))} options={ECONOMY_OPTIONS} />
-                        <SelectField label={t("pricing.market")} value={modifiers.market} onChange={(market) => setModifiers((current) => ({ ...current, market }))} options={MARKET_OPTIONS} />
-                        <SelectField label={t("pricing.reputation")} value={modifiers.reputation} onChange={(reputation) => setModifiers((current) => ({ ...current, reputation }))} options={REPUTATION_OPTIONS} />
-                        <SelectField label={t("pricing.negotiation")} value={modifiers.negotiation} onChange={(negotiation) => setModifiers((current) => ({ ...current, negotiation }))} options={NEGOTIATION_OPTIONS} />
-                        {pricingItem?.type === 'Magic' && <SelectField label={t("pricing.magicFrequency")} value={modifiers.magicFrequency} onChange={(magicFrequency) => setModifiers((current) => ({ ...current, magicFrequency }))} options={MAGIC_FREQUENCY_OPTIONS} />}
-                    </div>
-
-                    <div className="mt-4 border-t border-border/70 pt-4">
-                        <p className="field-label">{t("pricing.customModifier")}</p>
-                        <div className="mt-1.5 grid grid-cols-[1fr_80px_36px] gap-2">
-                            <input aria-label={t("pricing.modifierName")} className="field min-w-0" value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder={t("pricing.modifierNamePlaceholder")} />
-                            <input aria-label={t("pricing.modifierPercent")} className="field min-w-0" type="number" value={customPercent} onChange={(event) => setCustomPercent(event.target.value)} placeholder="%" onKeyDown={(event) => { if (event.key === 'Enter') addModifier() }} />
-                            <button className="icon-button border border-gold/30 text-gold" onClick={addModifier} aria-label={t("pricing.addModifier")}><Plus size={16} /></button>
-                        </div>
-                        {modifiers.custom.length > 0 && (
-                            <ul className="mt-2 space-y-1.5">
-                                {modifiers.custom.map((modifier) => (
-                                    <li key={modifier.id} className="flex items-center justify-between rounded border border-border bg-surface px-2.5 py-2 text-[11px] text-cream">
-                                        <span>{modifier.name} <span className="text-gold">{percent(modifier.percent)}</span></span>
-                                        <button className="text-muted hover:text-red-400" onClick={() => setModifiers((current) => ({ ...current, custom: current.custom.filter((entry) => entry.id !== modifier.id) }))} aria-label={t("common.removeNamed", { name: modifier.name })}><Trash2 size={13} /></button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                </div>
-            </details>
+            <PricingModifierFields modifiers={modifiers} setModifiers={setModifiers} showMagic={pricingItem?.type === 'Magic'} />
 
 
         </section>
@@ -181,16 +134,4 @@ function Percentage({ value }: { value: number }) {
     const { percent } = useInterfaceTranslation()
     const tone = value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral'
     return <span className={`breakdown-percentage ${tone}`}>{percent(value)}</span>
-}
-
-function SelectField<T extends string>({ label, value, onChange, options }: { label: string, value: T, onChange: (value: T) => void, options: readonly PricingModifierOption<T>[] }) {
-    const { t, label: translateLabel, percent } = useInterfaceTranslation()
-    return (
-        <label className="block min-w-0">
-            <span className="field-label">{label}</span>
-            <select className="field mt-1.5 w-full" value={value} onChange={(event) => onChange(event.target.value as T)}>
-                {options.map((option) => <option key={option.value} value={option.value}>{translateLabel(option.label)} · {option.isBase ? `${t("pricing.baseOption")} (` : ''}{t("pricing.buyAbbreviation")} {percent(option.buyPercent)} | {t("pricing.sellAbbreviation")} {percent(option.sellPercent)}{option.isBase ? ')' : ''}</option>)}
-            </select>
-        </label>
-    )
 }

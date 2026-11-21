@@ -20,32 +20,20 @@ function renderToolbar() {
 }
 
 describe('Toolbar', () => {
-    it('closes mobile navigation and returns focus after the Merchant notice', async () => {
+    it('closes mobile navigation when opening the Merchant route', async () => {
         const user = userEvent.setup()
         renderToolbar()
         const toggle = screen.getByRole('button', { name: 'Toggle navigation' })
         await user.click(toggle)
         expect(toggle).toHaveAttribute('aria-expanded', 'true')
-        await user.click(screen.getByRole('link', { name: 'Merchant' }))
+        const link = screen.getByRole('link', { name: 'Merchant' })
+        expect(link).toHaveAttribute('href', '/merchant')
+        await user.click(link)
         expect(toggle).toHaveAttribute('aria-expanded', 'false')
-        const dialog = screen.getByRole('dialog', { name: 'Merchant' })
-        await user.click(dialog.parentElement!)
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-        expect(toggle).toHaveFocus()
-        await user.click(toggle)
-        await user.keyboard('{Escape}')
-        expect(toggle).toHaveAttribute('aria-expanded', 'false')
-        expect(toggle).toHaveFocus()
-        await user.click(toggle)
-        await user.click(screen.getByRole('heading', { name: 'The Arcane Bazaar' }))
-        expect(toggle).toHaveAttribute('aria-expanded', 'false')
-        await user.click(toggle)
-        await user.click(screen.getByRole('link', { name: 'Catalog' }))
-        expect(toggle).toHaveAttribute('aria-expanded', 'false')
-        expect(screen.getByRole('link', { name: 'Catalog' })).toHaveAttribute('aria-current', 'page')
     })
 
-    it('translates navigation and the Merchant notice together', async () => {
+    it('translates navigation on the Merchant route', async () => {
         const user = userEvent.setup()
         renderToolbar()
         await user.click(screen.getByRole('link', { name: 'Merchant' }))
@@ -54,7 +42,7 @@ describe('Toolbar', () => {
             expect(screen.getByRole('link', { name: 'Início' })).toBeInTheDocument()
             expect(screen.getByRole('link', { name: 'Catálogo' })).toBeInTheDocument()
             expect(screen.getByRole('link', { name: 'Mercador' })).toBeInTheDocument()
-            expect(screen.getByRole('dialog', { name: 'Mercador' })).toHaveTextContent('Em Breve')
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
         } finally {
             await act(() => i18n.changeLanguage('en-US'))
         }

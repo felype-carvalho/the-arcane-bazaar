@@ -1,3 +1,4 @@
+import { isMerchantList } from '@/features/merchant/model/merchant'
 import i18n from '@/app/i18n'
 import { defaultMeasurements, isMeasurementPreferences } from '@/features/measurements/model/preferences'
 import { ALL_SOURCE_CODES } from '@/features/catalog/model/sources'
@@ -5,8 +6,8 @@ import { isValidCatalogFilters, normalizeCatalogFilters } from './catalog-filter
 import { DEFAULT_PROFILE_ID } from './defaults'
 import type { ProfileState } from '../types'
 
-export const BACKUP_VERSION = 2
-export const MAX_BACKUP_FILE_SIZE = 1024 * 1024
+export const BACKUP_VERSION = 3
+export const MAX_BACKUP_FILE_SIZE = 20 * 1024 * 1024
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 const SORT_KEYS = ['name', 'type', 'category', 'rarity', 'price']
@@ -51,7 +52,7 @@ export function parseSettingsBackup(json: string): ProfileState {
         throw new Error('The selected file is not valid JSON.')
     }
     if (hasDangerousKeys(value)) throw new Error('The selected file contains unsafe keys.')
-    if (!record(value, ['version', 'data']) || (value.version !== 1 && value.version !== BACKUP_VERSION)) {
+    if (!record(value, ['version', 'data']) || (value.version !== 1 && value.version !== 2 && value.version !== BACKUP_VERSION)) {
         throw new Error('The backup format or version is not supported.')
     }
     const data = value.data
@@ -61,17 +62,18 @@ export function parseSettingsBackup(json: string): ProfileState {
     }
     const ids = new Set<string>()
     for (const profile of data.profiles) {
-        if (!record(profile, ['id', 'name', 'settings', 'catalog'])
+        if (!record(profile, (typeof profile === 'object' && profile !== null && Object.hasOwn(profile, 'merchants') ? ['id', 'name', 'settings', 'catalog', 'merchants'] : ['id', 'name', 'settings', 'catalog']))
             || typeof profile.id !== 'string' || !profile.id || ids.has(profile.id)
             || typeof profile.name !== 'string' || !profile.name.trim()) {
             throw new Error('The backup contains an invalid or duplicate profile.')
         }
+        if (Object.hasOwn(profile, 'merchants') && !isMerchantList(profile.merchants)) throw new Error('Invalid merchant data.')
         ids.add(profile.id)
         if (!record(profile.settings, value.version === 1 ? ['selectedSources'] : ['selectedSources', 'measurements'])
             || !stringList(profile.settings.selectedSources, ALL_SOURCE_CODES)) {
             throw new Error('The backup contains invalid source settings.')
         }
-        if (value.version === 2 && !isMeasurementPreferences(profile.settings.measurements)) {
+        if (value.version !== 1 && !isMeasurementPreferences(profile.settings.measurements)) {
             throw new Error('The backup contains invalid measurement settings.')
         }
         const catalog = profile.catalog
@@ -104,6 +106,6 @@ export async function readSettingsBackup(file: File): Promise<ProfileState> {
     if (!file.name.toLowerCase().endsWith('.json') || (file.type && file.type !== 'application/json')) {
         throw new Error('Select a JSON file.')
     }
-    if (file.size > MAX_BACKUP_FILE_SIZE) throw new Error('The JSON file is too large (maximum 1 MB).')
+    if (file.size > MAX_BACKUP_FILE_SIZE) throw new Error('The JSON file is too large (maximum 20 MB).')
     return parseSettingsBackup(await file.text())
 }

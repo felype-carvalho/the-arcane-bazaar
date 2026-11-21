@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest'
+import { createMerchant, createEntry, customItem, entryPrice, generateInventory, MAGIC_RARITIES, MAGIC_STOCK, publicSnapshot, stockCash, isMerchantList } from './merchant'
+import { validSnapshot } from '../api/session'
+import { parseSettingsBackup, serializeSettingsBackup } from '@/features/settings/model/settings-backup'
+import { createDefaultProfileState } from '@/features/settings/model/defaults'
+import type { Item } from '@/features/catalog/types'
+
+function candidates(): Item[] {
+    return MAGIC_RARITIES.map((rarity) => ({ ...customItem(rarity), type: 'Magic', rarity, category: 'Instrument', categories: ['Instrument'], basePriceGp: 100 }))
+}
+describe('merchant generation', () => {
+    it.each([1, 4, 5, 10, 11, 16, 17, 20])('uses the exact stock table at level %s without variance', (level) => {
+        const settings = { ...createMerchant().generation, shopType: 'arts', level, variance: 0, mundaneCount: 0 }
+        const input = candidates()
+        const before = JSON.stringify(input)
+        const result = generateInventory(input, settings, () => 0.5)
+        const tier = level <= 4 ? 0 : level <= 10 ? 1 : level <= 16 ? 2 : 3
+        expect(MAGIC_RARITIES.map((rarity) => result.entries.filter((entry) => entry.item.rarity === rarity).reduce((sum, entry) => sum + entry.quantity, 0))).toEqual(MAGIC_STOCK[tier])
+        expect(result.shortages).toEqual([])
+        expect(JSON.stringify(input)).toBe(before)
+    })
+    it('keeps four and five players equal and increases stock above five', () => {
+        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 0, mundaneCount: 0 }
+        const count = (players: number) => generateInventory(candidates(), { ...settings, players }, () => 0.5).entries.reduce((sum, entry) => sum + entry.quantity, 0)
+        expect(count(4)).toBe(count(5))
+        expect(count(6)).toBeGreaterThan(count(5))
+    })
+    it('preserves zero rarities and applies both variance extremes', () => {
+        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 100, mundaneCount: 0 }
+        expect(generateInventory(candidates(), settings, () => 0).entries).toEqual([])
+        const result = generateInventory(candidates(), settings, () => 0.99999)
+        expect(result.entries.map((entry) => entry.quantity)).toEqual([12, 8, 2])
+        expect(result.entries.some((entry) => entry.item.rarity === 'Legendary')).toBe(false)
+    })
+    it('reports missing candidates and only repeats magical units', () => {
+        const mundane = { ...customItem('Hammer'), category: 'Instrument' as const, categories: ['Instrument' as const] }
+        const result = generateInventory([mundane], { ...createMerchant().generation, shopType: 'arts', variance: 0 }, () => 0.5)
+        expect(result.entries).toHaveLength(1)
+        expect(result.entries[0].quantity).toBe(1)
+        expect(result.shortages).toContain('Common: 19')
+        expect(result.shortages).toContain('Rare: 1')
+    })
+    it('resolves family versions before classifying rarity and price', () => {
+        const resolved = candidates()[2]
+        const parent = { ...customItem('Family'), groupOptions: [{ id: 'rare', label: 'Rare', source: '', kind: 'member' as const, rarityOrigin: 'explicit' as const, resolvedItem: resolved }] }
+        const result = generateInventory([parent], { ...createMerchant().generation, shopType: 'arts', variance: 0, mundaneCount: 0 }, () => 0.5)
+        expect(result.entries).toHaveLength(1)
+        expect(result.entries[0].item.id).toBe(resolved.id)
+    })
+})
+describe('merchant prices, backups and public data', () => {
+    it('uses the player purchase price and preserves a zero manual price', () => {
+        const merchant = createMerchant()
+        const entry = createEntry(candidates()[0])
+        expect(entryPrice(entry, merchant.generation.modifiers)).toBe(100)
+        merchant.generation.modifiers.market = 'competitive'
+        expect(entryPrice(entry, merchant.generation.modifiers)).toBe(80)
+        entry.manualPrice = 0
+        expect(entryPrice(entry, merchant.generation.modifiers)).toBe(0)
+        entry.manualPrice = null; entry.quantity = 5
+        expect(stockCash([entry], merchant.generation.modifiers)).toBe(40)
+    })
+    it('omits private settings and cash unless explicitly enabled', () => {
+        const merchant = createMerchant()
+        merchant.cash = 123
+        expect(publicSnapshot(merchant, 'en-US')).not.toHaveProperty('cash')
+        expect(publicSnapshot(merchant, 'en-US')).not.toHaveProperty('generation')
+        merchant.showCash = true
+        expect(publicSnapshot(merchant, 'en-US').cash).toBe(123)
+        expect(validSnapshot(publicSnapshot(merchant, 'en-US'))).toBe(true)
+        expect(validSnapshot({ ...publicSnapshot(merchant, 'en-US'), photo: 'javascript:bad' })).toBe(false)
+    })
+    it('round-trips merchants through a versioned profile backup and rejects invalid quantities', () => {
+        const state = createDefaultProfileState()
+        const merchant = createMerchant()
+        merchant.inventory.push(createEntry(candidates()[0]))
+        state.profiles[0].merchants = [merchant]
+        expect(parseSettingsBackup(serializeSettingsBackup(state))).toEqual(state)
+        merchant.inventory[0].quantity = -1
+        expect(isMerchantList([merchant])).toBe(false)
+        expect(() => parseSettingsBackup(serializeSettingsBackup(state))).toThrow('Invalid merchant data')
+    })
+})

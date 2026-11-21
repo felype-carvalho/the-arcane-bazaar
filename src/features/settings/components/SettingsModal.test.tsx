@@ -71,7 +71,7 @@ describe('SettingsModal', () => {
                 reader.onerror = () => reject(reader.error)
                 reader.readAsText(blob)
             })
-            expect(JSON.parse(contents)).toEqual({ version: 2, data: createDefaultProfileState() })
+            expect(JSON.parse(contents)).toEqual({ version: 3, data: createDefaultProfileState() })
             expect(downloadedName).toMatch(/^arcane-bazaar-backup-\d{4}-\d{2}-\d{2}\.json$/)
         } finally {
             if (originalCreateUrl) Object.defineProperty(URL, 'createObjectURL', originalCreateUrl)

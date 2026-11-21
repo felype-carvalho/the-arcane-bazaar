@@ -1,6 +1,8 @@
+import { publicSnapshot } from '@/features/merchant/model/merchant'
+import type { Merchant } from '@/features/merchant/types'
 import { MeasurementProvider } from '@/features/measurements/model/MeasurementProvider'
 import type { MeasurementPreferences } from '@/features/measurements/types'
-import { resetLanguage } from '@/app/i18n'
+import i18n, { resetLanguage } from '@/app/i18n'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSettingsStorage } from '../api/settings-database'
 import { createDefaultCatalogPreferences, createDefaultProfileState, createDefaultSettings, DEFAULT_PROFILE_ID } from './defaults'
@@ -76,7 +78,7 @@ export function SettingsProvider({ children, storage: providedStorage }: Setting
         setError(null)
         if (!persistenceAvailableRef.current) {
             setError('IndexedDB is unavailable. This change will last only for the current session.')
-            return Promise.resolve()
+            return propagate ? Promise.reject(new Error('IndexedDB is unavailable')) : Promise.resolve()
         }
         pendingRef.current += 1
         setIsSaving(true)
@@ -121,6 +123,18 @@ export function SettingsProvider({ children, storage: providedStorage }: Setting
     }, [updateActive])
     const setSourceEnabled = useCallback((source: string, enabled: boolean) => setSourcesEnabled([source], enabled), [setSourcesEnabled])
     const setMeasurements = useCallback((measurements: MeasurementPreferences) => updateActive((settings) => ({ settings: { ...settings, measurements } }), true), [updateActive])
+
+    const updateMerchants = useCallback((merchants: Merchant[]) => {
+        persistenceAvailableRef.current = true
+        const current = stateRef.current
+        return commit({ ...current, profiles: current.profiles.map((profile) => profile.id === current.activeProfileId ? { ...profile, merchants } : profile) }, false, true).then(async () => {
+            const { sessionMerchant, updateSession } = await import('@/features/merchant/api/session')
+            const merchant = merchants.find((entry) => entry.id === sessionMerchant())
+            if (merchant) {
+                updateSession(merchant.id, publicSnapshot(merchant, i18n.language))
+            }
+        })
+    }, [commit])
 
     const updateCatalog = useCallback((catalog: CatalogPreferences) => { void updateActive(() => ({ catalog })) }, [updateActive])
 
@@ -186,12 +200,16 @@ export function SettingsProvider({ children, storage: providedStorage }: Setting
         setResetVersion((current) => current + 1)
     }, [commit])
 
+    useEffect(() => {
+        void import('@/features/merchant/api/session').then(({ stopSession }) => stopSession())
+    }, [state.activeProfileId, resetVersion])
+
     const active = state.profiles.find((profile) => profile.id === state.activeProfileId) ?? state.profiles[0]
     const value = useMemo<SettingsContextValue>(() => ({
         settings: active.settings, catalog: active.catalog, profiles: state.profiles, activeProfileId: state.activeProfileId, resetVersion,
         isReady, isSaving, error, setSourceEnabled, setSourcesEnabled, resetLocalData, exportSettingsBackup, importSettingsBackup,
-        createProfile, renameProfile, deleteProfile, selectProfile, updateCatalog, setMeasurements,
-    }), [active, state, resetVersion, isReady, isSaving, error, setSourceEnabled, setSourcesEnabled, resetLocalData, exportSettingsBackup, importSettingsBackup, createProfile, renameProfile, deleteProfile, selectProfile, updateCatalog, setMeasurements])
+        createProfile, renameProfile, deleteProfile, selectProfile, updateMerchants, updateCatalog, setMeasurements,
+    }), [active, state, resetVersion, isReady, isSaving, error, setSourceEnabled, setSourcesEnabled, resetLocalData, exportSettingsBackup, importSettingsBackup, createProfile, renameProfile, deleteProfile, selectProfile, updateMerchants, updateCatalog, setMeasurements])
     return <SettingsContext.Provider value={value}><MeasurementProvider preferences={active.settings.measurements ?? createDefaultSettings().measurements}>{children}</MeasurementProvider></SettingsContext.Provider>
 }
 
