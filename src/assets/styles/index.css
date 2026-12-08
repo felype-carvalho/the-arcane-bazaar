@@ -208,6 +208,8 @@ button:disabled { cursor: not-allowed; }
 .currency-display { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 .currency-part { white-space: nowrap; }
 .currency-gp { color: var(--color-gold-bright); }
+.currency-pp { color: #dbe4ef; }
+.currency-ep { color: #cfbf83; }
 .currency-sp { color: var(--color-silver); }
 .currency-cp { color: var(--color-bronze); }
 .type-pill, .tag-pill { display: inline-flex; min-height: 21px; align-items: center; gap: 5px; border: 1px solid #51455f; border-radius: 999px; padding: 2px 9px; font-family: var(--font-display); font-size: 8px; text-transform: uppercase; letter-spacing: .08em; color: #dfcfee; background: rgb(77 47 94 / 18%); }

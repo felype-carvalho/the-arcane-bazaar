@@ -1,3 +1,4 @@
+import { coinsFromGp, coinsToGp } from '@/features/catalog/model/currency'
 import { describe, it, expect } from 'vitest'
 import { createMerchant, createEntry, customItem, entryPrice, generateInventory, MAGIC_RARITIES, MAGIC_STOCK, publicSnapshot, stockCash, isMerchantList } from './merchant'
 import { validSnapshot } from '../api/session'
@@ -9,6 +10,21 @@ function candidates(): Item[] {
     return MAGIC_RARITIES.map((rarity) => ({ ...customItem(rarity), type: 'Magic', rarity, category: 'Instrument', categories: ['Instrument'], basePriceGp: 100 }))
 }
 describe('merchant generation', () => {
+    it('preserves independent coin counts through backups and validates the gold total', () => {
+        const state = createDefaultProfileState()
+        const merchant = createMerchant()
+        merchant.coins = { PP: 1, GP: 0, EP: 2, SP: 3, CP: 4 }
+        merchant.cash = coinsToGp(merchant.coins)
+        expect(merchant.cash).toBe(11.34)
+        state.profiles[0].merchants = [merchant]
+        expect(parseSettingsBackup(serializeSettingsBackup(state))).toEqual(state)
+        expect(coinsFromGp(11.34)).toEqual({ PP: 0, GP: 11, EP: 0, SP: 3, CP: 4 })
+        merchant.coins.EP = -1
+        expect(isMerchantList([merchant])).toBe(false)
+        merchant.coins.EP = 3
+        expect(isMerchantList([merchant])).toBe(false)
+    })
+
     it.each([1, 4, 5, 10, 11, 16, 17, 20])('uses the exact stock table at level %s without variance', (level) => {
         const settings = { ...createMerchant().generation, shopType: 'arts', level, variance: 0, mundaneCount: 0 }
         const input = candidates()

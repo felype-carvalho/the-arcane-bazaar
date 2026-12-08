@@ -283,6 +283,8 @@
     "sources.groups.settingAlternative": "Cenário Alternativo",
     "sources.groups.supplement": "Suplemento",
     "sources.groups.supplementAlternative": "Suplemento Alternativo",
+    "currency.platinum": "PL",
+    "currency.electrum": "PE",
     "currency.gold": "PO",
     "currency.silver": "PP",
     "currency.copper": "PC",
@@ -378,6 +380,16 @@
     "merchant.apply": "Substituir inventário e caixa",
     "merchant.cancel": "Cancelar",
     "merchant.shortages": "Quantidades não preenchidas",
+    "merchant.filters": "Filtros",
+    "merchant.clearFilters": "Limpar filtros",
+    "merchant.editItem": "Editar item",
+    "merchant.saveItem": "Salvar item",
+    "merchant.calculatedPrice": "Pre?o calculado",
+    "merchant.actions": "A??es",
+    "merchant.itemCount_one": "{{count}} item",
+    "merchant.itemCount_other": "{{count}} itens",
+    "merchant.itemAdded": "{{name}} adicionado ao invent?rio.",
+    "merchant.close": "Fechar",
     "merchant.inventory": "Inventário",
     "merchant.cash": "Caixa do mercador",
     "merchant.showCash": "Mostrar caixa aos jogadores",
@@ -463,5 +475,6 @@
     "merchant.species.Halfling": "Pequenino",
     "merchant.species.Human": "Humano",
     "merchant.species.Orc": "Orc",
-    "merchant.species.Tiefling": "Tiferino"
+    "merchant.species.Tiefling": "Tiferino",
+    "merchant.generateStock": "Gerar estoque"
 }

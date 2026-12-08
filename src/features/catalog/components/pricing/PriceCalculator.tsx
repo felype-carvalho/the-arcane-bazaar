@@ -9,6 +9,7 @@ import { calculatePricing } from '../../model/pricing'
 import type { Item, PricingModifiers, VariantBaseOption } from '../../types'
 import { SourceChip } from '../item/SourceChip'
 import { CraftingTooltip } from './CraftingTooltip'
+import { COIN_UNITS, COIN_VALUE_GP } from '../../model/currency'
 import { PricingHelp } from './PricingHelp'
 
 interface PriceCalculatorProps {
@@ -29,10 +30,13 @@ function PriceValue({ value }: { value: number | null | undefined }) {
 
 export function PriceCalculator({ item, effectiveItem, pendingSelection, selectedOption, modifiers, setModifiers, manualPrice, setManualPrice }: PriceCalculatorProps) {
     const { t, label, percent, language } = useInterfaceTranslation()
-    const amounts: string[] = manualPrice.startsWith('[') ? JSON.parse(manualPrice) as string[] : [manualPrice, '', '']
+    const storedAmounts: string[] = manualPrice.startsWith('[') ? JSON.parse(manualPrice) as string[] : [manualPrice, '', '']
+    const amounts = storedAmounts.length === 3
+        ? ['', storedAmounts[0], '', storedAmounts[1], storedAmounts[2]]
+        : storedAmounts
     const numbers = amounts.map((value) => value === '' ? 0 : Number(value))
     const invalidAmount = numbers.some((value) => !Number.isFinite(value) || value < 0)
-    const manualValue = amounts.every((value) => value === '') ? null : invalidAmount ? NaN : numbers[0] + numbers[1] / 10 + numbers[2] / 100
+    const manualValue = amounts.every((value) => value === '') ? null : invalidAmount ? NaN : numbers.reduce((total, value, index) => total + value * COIN_VALUE_GP[COIN_UNITS[index]], 0)
     const pending = pendingSelection ?? (!effectiveItem && item.variantOptions ? 'baseItem' : undefined)
     const pricingItem = pending ? undefined : effectiveItem ?? item
     const result = pricingItem ? calculatePricing(pricingItem, modifiers, manualValue) : null
@@ -64,9 +68,9 @@ export function PriceCalculator({ item, effectiveItem, pendingSelection, selecte
             )}
 
             {pricingItem && (
-                <div className="mb-4 grid grid-cols-3 gap-2">
-                    <span className="field-label col-span-3 text-xs!">{t("pricing.customBasePrice")}</span>
-                    {(['GP', 'SP', 'CP'] as const).map((unit, index) => <label className="block min-w-0" key={unit}>
+                <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    <span className="field-label col-span-full text-xs!">{t("pricing.customBasePrice")}</span>
+                    {COIN_UNITS.map((unit, index) => <label className="block min-w-0" key={unit}>
                         <span className={`field-label text-xs! currency-${unit.toLowerCase()}`}>{label(unit)}</span>
                         <input className={`field mt-1.5 w-full text-sm! currency-${unit.toLowerCase()}`} type="number" min="0" step="any" aria-label={t('pricing.manualPrice', { unit: label(unit) })} aria-invalid={manualValue != null && (!Number.isFinite(manualValue) || manualValue <= 0)} value={amounts[index]} onChange={(event) => {
                             const next = [...amounts]

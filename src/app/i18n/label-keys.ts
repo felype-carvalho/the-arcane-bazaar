@@ -99,6 +99,8 @@ export const labelKeys = {
     "Setting Alt": "sources.groups.settingAlternative",
     "Supplement": "sources.groups.supplement",
     "Supplement Alt": "sources.groups.supplementAlternative",
+    "PP": "currency.platinum",
+    "EP": "currency.electrum",
     "GP": "currency.gold",
     "SP": "currency.silver",
     "CP": "currency.copper",

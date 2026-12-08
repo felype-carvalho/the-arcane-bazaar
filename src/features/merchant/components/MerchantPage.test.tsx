@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { SettingsProvider } from '@/features/settings'
 import { MerchantRoute } from '@/pages/merchant/MerchantRoute'
 import { customItem } from '../model/merchant'
-vi.mock('@/features/catalog/api/catalog', () => ({ getItems: async () => [customItem('Rope')] }))
+vi.mock('@/features/catalog/api/catalog', () => ({ getItems: async () => [{ ...customItem('Rope'), source: 'PHB' }] }))
 
 describe('merchant editor', () => {
     it('persists a custom inventory and identity across reloads and preserves zero prices', async () => {
@@ -26,21 +26,44 @@ describe('merchant editor', () => {
         await user.selectOptions(screen.getByRole('combobox', { name: 'Alignment' }), 'neutralGood')
         await user.clear(screen.getByRole('combobox', { name: 'Species' }))
         await user.type(screen.getByRole('combobox', { name: 'Species' }), 'Elf')
-        await user.click(screen.getByRole('button', { name: 'Stock generator' }))
+        await user.click(screen.getByRole('button', { name: 'Generate Stock' }))
         expect(screen.getByRole('dialog', { name: 'Stock generator' })).toBeInTheDocument()
         await user.keyboard('{Escape}')
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'New custom item' }))
-        await user.type(screen.getAllByRole('textbox', { name: 'Name' })[1], 'Custom sword')
-        await user.clear(screen.getByRole('spinbutton', { name: 'Quantity' }))
+        const draft = screen.getByRole('dialog', { name: 'New custom item' })
+        await user.type(within(draft).getByRole('textbox', { name: 'Name' }), 'Discard me')
+        await user.keyboard('{Escape}')
+        expect(screen.queryByText('Discard me')).not.toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'New custom item' }))
+        const form = screen.getByRole('dialog', { name: 'New custom item' })
+        await user.type(within(form).getByRole('textbox', { name: 'Name' }), 'Custom sword')
+        await user.clear(within(form).getByRole('spinbutton', { name: 'Quantity' }))
+        await user.type(within(form).getByRole('spinbutton', { name: 'Quantity' }), '0')
         await user.type(screen.getByRole('spinbutton', { name: 'Final price (GP)' }), '0')
+        await user.click(within(form).getByRole('button', { name: 'Save item' }))
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved locally'))
         view.unmount()
         render(tree())
-        await waitFor(() => expect(screen.getAllByRole('textbox', { name: 'Name' })[0]).toHaveValue('Mira'))
-        expect(screen.getAllByRole('textbox', { name: 'Name' })[1]).toHaveValue('Custom sword')
+        await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Mira'))
+        expect(screen.getByRole('button', { name: 'Custom sword' })).toBeInTheDocument()
+        expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(0)
+        await user.click(screen.getByRole('button', { name: 'Edit item' }))
+        const edit = screen.getByRole('dialog', { name: 'Edit item' })
+        expect(within(edit).getByRole('textbox', { name: 'Name' })).toHaveValue('Custom sword')
+        await user.clear(within(edit).getByRole('textbox', { name: 'Name' }))
+        await user.type(within(edit).getByRole('textbox', { name: 'Name' }), 'Edited sword')
+        await user.click(within(edit).getByRole('button', { name: 'Save item' }))
+        expect(screen.getByRole('button', { name: 'Edited sword' })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Add from catalog' }))
+        const picker = screen.getByRole('dialog', { name: 'Add from catalog' })
+        await user.click(within(picker).getByRole('button', { name: /Rope/ }))
+        expect(within(picker).getByRole('status')).toHaveTextContent('Rope added')
+        await user.click(within(picker).getByRole('button', { name: /Rope/ }))
+        await user.click(within(picker).getByRole('button', { name: 'Close' }))
+        expect(screen.getAllByRole('button', { name: 'Rope' })).toHaveLength(2)
         expect(screen.getByRole('combobox', { name: 'Alignment' })).toHaveValue('neutralGood')
         expect(screen.getByRole('combobox', { name: 'Species' })).toHaveValue('Elf')
-        expect(screen.getByRole('spinbutton', { name: 'Final price (GP)' })).toHaveValue(0)
-    })
+        expect(screen.getAllByRole('spinbutton', { name: 'Final price (GP)' })[0]).toHaveValue(0)
+    }, 15000)
 })

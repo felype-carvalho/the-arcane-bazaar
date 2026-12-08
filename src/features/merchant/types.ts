@@ -1,3 +1,4 @@
+import type { CoinInventory } from '@/features/catalog/model/currency'
 import type { Item, PricingModifiers, Rarity } from '@/features/catalog/types'
 
 export interface MerchantGenerationSettings {
@@ -24,6 +25,7 @@ export interface Merchant {
     location: string
     photo: string
     cash: number
+    coins?: CoinInventory
     showCash: boolean
     inventory: MerchantInventoryEntry[]
     generation: MerchantGenerationSettings

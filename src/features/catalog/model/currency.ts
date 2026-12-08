@@ -1,4 +1,4 @@
-export type CurrencyUnit = 'GP' | 'SP' | 'CP'
+export type CurrencyUnit = 'GP' | 'SP' | 'CP' | 'EP' | 'PP'
 
 export interface CurrencyPart {
   unit: CurrencyUnit
@@ -38,4 +38,17 @@ export class CurrencyConverter {
 
     return Math.round(valueGp * MILLI_CP_PER_GP)
   }
+}
+
+export const COIN_UNITS = ['PP', 'GP', 'EP', 'SP', 'CP'] as const
+export const COIN_VALUE_GP: Record<CurrencyUnit, number> = { PP: 10, GP: 1, EP: 0.5, SP: 0.1, CP: 0.01 }
+export type CoinInventory = Record<CurrencyUnit, number>
+
+export function coinsFromGp(valueGp: number): CoinInventory {
+    const copper = Math.round(valueGp * 100)
+    return { PP: 0, GP: Math.floor(copper / 100), EP: 0, SP: Math.floor(copper % 100 / 10), CP: copper % 10 }
+}
+
+export function coinsToGp(coins: CoinInventory): number {
+    return Math.round(COIN_UNITS.reduce((total, unit) => total + coins[unit] * COIN_VALUE_GP[unit] * 100, 0)) / 100
 }

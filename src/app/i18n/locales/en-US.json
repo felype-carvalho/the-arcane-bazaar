@@ -283,6 +283,8 @@
     "sources.groups.settingAlternative": "Setting Alt",
     "sources.groups.supplement": "Supplement",
     "sources.groups.supplementAlternative": "Supplement Alt",
+    "currency.platinum": "PP",
+    "currency.electrum": "EP",
     "currency.gold": "GP",
     "currency.silver": "SP",
     "currency.copper": "CP",
@@ -378,6 +380,16 @@
     "merchant.apply": "Replace inventory and cash",
     "merchant.cancel": "Cancel",
     "merchant.shortages": "Unfilled quantities",
+    "merchant.filters": "Filters",
+    "merchant.clearFilters": "Clear filters",
+    "merchant.editItem": "Edit item",
+    "merchant.saveItem": "Save item",
+    "merchant.calculatedPrice": "Calculated price",
+    "merchant.actions": "Actions",
+    "merchant.itemCount_one": "{{count}} item",
+    "merchant.itemCount_other": "{{count}} items",
+    "merchant.itemAdded": "{{name}} added to inventory.",
+    "merchant.close": "Close",
     "merchant.inventory": "Inventory",
     "merchant.cash": "Merchant cash",
     "merchant.showCash": "Show cash to players",
@@ -463,5 +475,6 @@
     "merchant.species.Halfling": "Halfling",
     "merchant.species.Human": "Human",
     "merchant.species.Orc": "Orc",
-    "merchant.species.Tiefling": "Tiefling"
+    "merchant.species.Tiefling": "Tiefling",
+    "merchant.generateStock": "Generate Stock"
 }

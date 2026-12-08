@@ -23,6 +23,19 @@ function Calculator({ value = item, pending = false }: { value?: Item; pending?:
 }
 
 describe('custom pricing and information', () => {
+    it('combines platinum and electrum with the existing currencies in gold', async () => {
+        const user = userEvent.setup()
+        render(<Calculator />)
+        await user.type(screen.getByRole('spinbutton', { name: 'Custom base price (PP)' }), '1')
+        await user.type(screen.getByRole('spinbutton', { name: 'Custom base price (EP)' }), '2')
+        await user.type(screen.getByRole('spinbutton', { name: 'Custom base price (SP)' }), '3')
+        await user.type(screen.getByRole('spinbutton', { name: 'Custom base price (CP)' }), '4')
+        expect(screen.getByLabelText('Base price')).toHaveTextContent('11 GP3 SP4 CP')
+        await act(() => i18n.changeLanguage('pt-BR'))
+        expect(screen.getByRole('spinbutton', { name: /\(PL\)/ })).toHaveValue(1)
+        expect(screen.getByRole('spinbutton', { name: /\(PE\)/ })).toHaveValue(2)
+    })
+
     it('adds amounts from all three currencies and restores the automatic price when cleared', async () => {
         const user = userEvent.setup()
         render(<Calculator />)
