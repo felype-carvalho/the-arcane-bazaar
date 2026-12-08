@@ -1,3 +1,4 @@
+import { isPortrait } from '../model/portrait'
 import { validItem } from '../model/merchant'
 import type { Peer, DataConnection, PeerOptions } from 'peerjs'
 import type { MerchantPublicSnapshot } from '../types'
@@ -77,7 +78,7 @@ export async function startSession(id: string, next: MerchantPublicSnapshot) {
 export function validSnapshot(value: unknown): value is MerchantPublicSnapshot {
     if (!value || typeof value !== 'object') return false
     const data = value as MerchantPublicSnapshot
-    try { return data.version === 1 && typeof data.name === 'string' && typeof data.location === 'string' && (data.alignment === undefined || typeof data.alignment === 'string') && (data.species === undefined || typeof data.species === 'string') && (data.race === undefined || typeof data.race === 'string') && typeof data.photo === 'string' && data.photo.length <= 280000 && /^(data:image\/(png|jpeg|webp);base64,|$)/.test(data.photo) && (data.cash === undefined || Number.isFinite(data.cash) && data.cash >= 0) && Array.isArray(data.inventory) && data.inventory.every((entry) => typeof entry.id === 'string' && (entry.item === undefined || validItem(entry.item)) && typeof entry.name === 'string' && typeof entry.description === 'string' && typeof entry.rarity === 'string' && typeof entry.type === 'string' && Number.isSafeInteger(entry.quantity) && entry.quantity >= 0 && (entry.price === null || Number.isFinite(entry.price) && entry.price >= 0))
+    try { return data.version === 1 && typeof data.name === 'string' && typeof data.location === 'string' && (data.alignment === undefined || typeof data.alignment === 'string') && (data.species === undefined || typeof data.species === 'string') && (data.race === undefined || typeof data.race === 'string') && isPortrait(data.photo) && (data.cash === undefined || Number.isFinite(data.cash) && data.cash >= 0) && Array.isArray(data.inventory) && data.inventory.every((entry) => typeof entry.id === 'string' && (entry.item === undefined || validItem(entry.item)) && typeof entry.name === 'string' && typeof entry.description === 'string' && typeof entry.rarity === 'string' && typeof entry.type === 'string' && Number.isSafeInteger(entry.quantity) && entry.quantity >= 0 && (entry.price === null || Number.isFinite(entry.price) && entry.price >= 0))
     } catch { return false }
 }
 export async function joinSession(code: string, receive: (data: MerchantPublicSnapshot) => void, status: (value: string) => void): Promise<() => void> {

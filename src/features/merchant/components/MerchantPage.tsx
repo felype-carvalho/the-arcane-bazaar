@@ -1,8 +1,10 @@
 import { JoinShopTooltip } from './JoinShopTooltip'
-import { ALIGNMENTS, SPECIES, alignmentValue, generateIdentity } from '../model/identity'
+import { ALIGNMENTS, SPECIES, alignmentValue } from '../model/identity'
 import { ModalDialog } from '@/components/ui/ModalDialog'
+import { Notification } from '@/components/ui/Notification'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Store, UserRound, Sparkles, Plus, Copy, Trash2, Share2 } from 'lucide-react'
+import { Trans } from 'react-i18next'
+import { BookUser, Check, HandCoins, Store, Sparkles, Plus, Copy, Trash2, Share2, Pencil, Settings } from 'lucide-react'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { useSettings } from '@/features/settings'
 import { getItems } from '@/features/catalog/api/catalog'
@@ -14,7 +16,10 @@ import { PricingModifierFields } from '@/features/catalog/components/pricing/Pri
 import type { Item } from '@/features/catalog/types'
 import type { Merchant, MerchantInventoryEntry } from '../types'
 import { createMerchant, createEntry, customItem, entryPrice, generateInventory, publicSnapshot, resolveFamilies, SHOP_CATEGORIES, stockCash } from '../model/merchant'
-import { readPortrait } from '../api/photo'
+import { MerchantEditModal } from './MerchantEditModal'
+import { PortraitModal } from './PortraitModal'
+import { MerchantPortrait } from './MerchantPortrait'
+import { itemName } from '@/features/catalog/model/item-translations'
 import { sessionState, sessionMerchant, startSession, stopSession, subscribeSession, updateSession } from '../api/session'
 import { Inventory } from './Inventory'
 import { CatalogPickerModal } from './CatalogPickerModal'
@@ -31,7 +36,10 @@ const actionColors = {
     purple: '[--button-border:#754d9d] [--button-top:#4e2c70] [--button-bottom:#3c2058] [--button-shadow:40_12_65]',
     red: '',
 }
-const panel = 'rounded-lg border border-border bg-panel p-4 md:p-6'
+const panel = 'rounded-lg border border-gold/30 bg-panel p-4 md:p-6'
+
+type MerchantNotification = { type: 'itemAdded'; item: Item } | { type: 'linkCopied' }
+
 export function MerchantPage() {
     const settings = useSettings()
     const { t, language, label } = useInterfaceTranslation()
@@ -44,6 +52,10 @@ export function MerchantPage() {
     const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading')
     const [catalogAttempt, setCatalogAttempt] = useState(0)
     const [catalogOpen, setCatalogOpen] = useState(false)
+    const [editOpen, setEditOpen] = useState(false)
+    const [portraitOpen, setPortraitOpen] = useState(false)
+    const [cashSettingsOpen, setCashSettingsOpen] = useState(false)
+    const [notification, setNotification] = useState<MerchantNotification & { revision: number }>()
     const [customDraft, setCustomDraft] = useState<{ entry: MerchantInventoryEntry; editing: boolean }>()
     const [generatorOpen, setGeneratorOpen] = useState(false)
     const [preview, setPreview] = useState<ReturnType<typeof generateInventory>>()
@@ -54,15 +66,20 @@ export function MerchantPage() {
     const session = useSyncExternalStore(subscribeSession, sessionState)
     const merchant = merchants.find((merchant) => merchant.id === selected) ?? merchants[0]
     useEffect(() => {
+        setEditOpen(false)
+        setPortraitOpen(false)
+        setCashSettingsOpen(false)
+        setNotification(undefined)
         setCatalogOpen(false)
         setCustomDraft(undefined)
         setGeneratorOpen(false)
         setPreview(undefined)
     }, [merchant?.id, settings.activeProfileId])
-    const mountedRef = useRef(true)
-    useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false } }, [])
-    const merchantsRef = useRef(merchants)
-    merchantsRef.current = merchants
+    useEffect(() => {
+        if (!notification) return
+        const timer = setTimeout(() => setNotification(undefined), 3000)
+        return () => clearTimeout(timer)
+    }, [notification])
     useEffect(() => {
         let active = true
         setCatalogStatus('loading')
@@ -86,6 +103,19 @@ export function MerchantPage() {
     const add = () => { const next = createMerchant(); changeList([...merchants, next]); setSelected(next.id); setPreview(undefined) }
     const available = applySourceSelection(items, settings.settings.selectedSources)
     const numeric = (value: string, min: number, max = Number.MAX_SAFE_INTEGER) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max
+    const showNotification = (next: MerchantNotification) => {
+        setNotification((current) => ({ ...next, revision: (current?.revision ?? 0) + 1 }))
+    }
+    const copyShopLink = async () => {
+        const url = new URL(`${import.meta.env.BASE_URL}merchant/shared/${session.code}`, window.location.origin).href
+        try {
+            await navigator.clipboard.writeText(url)
+            showNotification({ type: 'linkCopied' })
+        } catch {
+            setMessage(url)
+        }
+    }
+
     return <main aria-label={t('merchant.title')} className="[&_label]:text-gold [&_.field-label]:text-gold [&_input]:text-cream [&_select]:text-cream [&_textarea]:text-cream min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
         <div className="mx-auto max-w-7xl">
             <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
@@ -108,7 +138,7 @@ export function MerchantPage() {
                     <input className="field w-full" aria-label={t('merchant.search')} placeholder={t('merchant.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
                     <ul className="mt-4 space-y-2">{merchants.filter((entry) => `${entry.name} ${entry.location}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((entry) => <li key={entry.id}>
                         <button className={`flex w-full items-center gap-3 rounded border p-3 text-left ${selected === entry.id ? 'border-gold/60 bg-gold/10 text-gold' : 'border-border text-muted'}`} aria-pressed={selected === entry.id} onClick={() => { setSelected(entry.id); setPreview(undefined) }}>
-                            {entry.photo ? <img src={entry.photo} alt="" className="h-10 w-10 shrink-0 rounded object-cover" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded border border-gold/30 bg-gold/5"><UserRound size={24} /></span>}
+                            <MerchantPortrait photo={entry.photo} alt="" className="h-10 w-10 shrink-0 rounded" />
                             <span className="min-w-0">
                                 <span className="block break-words font-sans font-bold">{entry.name || t('merchant.unnamed')}</span>
                                 <span className="block break-words text-xs">{entry.location && entry.location + ' ? '}{t('merchant.itemCount', { count: entry.inventory.length })}</span>
@@ -120,29 +150,31 @@ export function MerchantPage() {
                     <p>{t('merchant.empty')}</p>
                 </section> : <div className="min-w-0 space-y-5">
                     <section className={panel}>
+                        <h2 className="mb-4 flex items-center gap-2 font-display text-xl text-gold">
+                            <BookUser size={19} className="shrink-0" aria-hidden="true" />{t('merchant.information')}
+                        </h2>
                         <div className="flex flex-wrap gap-5">
-                            <div className="w-28 shrink-0">{merchant.photo ? <img src={merchant.photo} alt={t('merchant.photoAlt')} className="h-28 w-28 rounded-lg object-cover" /> : <div className="grid h-28 w-28 place-items-center rounded-lg border border-gold/30 bg-gold/5 text-gold">
-                                <UserRound size={48} />
-                            </div>}<label className="mt-2 block cursor-pointer text-xs text-gold focus-within:outline-2 focus-within:outline-gold">{t('merchant.photo')}<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) { const id = merchant.id; void readPortrait(file).then((photo) => { if (!mountedRef.current) return; changeList(merchantsRef.current.map((entry) => entry.id === id ? { ...entry, photo } : entry)) }).catch(() => setMessage(t('merchant.photoError'))) } }} />
-                                </label>{merchant.photo && <button className="mt-2 text-xs text-muted" onClick={() => change({ photo: '' })}>{t('merchant.removePhoto')}</button>}</div>
+                            <button type="button" className="group relative h-28 w-28 shrink-0 cursor-pointer overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" aria-label={t('merchant.photo')} title={t('merchant.photo')} aria-haspopup="dialog" onClick={() => setPortraitOpen(true)}>
+                                <MerchantPortrait photo={merchant.photo} alt={t('merchant.photoAlt')} className="h-full w-full rounded-lg" />
+                                <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Pencil size={24} /></span>
+                            </button>
                             <div className="w-full min-w-0 space-y-3 sm:w-auto sm:min-w-48 sm:flex-1">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <label className="block min-w-0 text-sm text-gold">{t('merchant.name')}<input className="field mt-1 w-full" value={merchant.name} onChange={(event) => change({ name: event.target.value })} /></label>
-                                    <label className="block min-w-0 text-sm text-gold">{t('merchant.location')}<input className="field mt-1 w-full" value={merchant.location} onChange={(event) => change({ location: event.target.value })} /></label>
-                                    <label className="block min-w-0 text-sm text-gold">{t('merchant.alignment')}<select className="field mt-1 w-full" value={alignmentValue(merchant.alignment)} onChange={(event) => change({ alignment: event.target.value })}>
-                                        {ALIGNMENTS.map((value) => <option key={value} value={value}>{t(`merchant.alignment.${value}`)}</option>)}
-                                        {!ALIGNMENTS.some((value) => value === alignmentValue(merchant.alignment)) && <option value={merchant.alignment}>{merchant.alignment}</option>}
-                                    </select></label>
-                                    <label className="block min-w-0 text-sm text-gold">{t('merchant.species')}<input className="field mt-1 w-full" list="merchant-species" value={SPECIES.some((value) => value === (merchant.species ?? merchant.race)) ? t(`merchant.species.${merchant.species ?? merchant.race}` as 'merchant.species.Elf') : merchant.species ?? merchant.race ?? ''} onChange={(event) => { const value = event.target.value; const known = SPECIES.find((species) => t(`merchant.species.${species}`) === value); change({ species: known ?? value }) }} /><datalist id="merchant-species">{SPECIES.map((species) => <option key={species} value={t(`merchant.species.${species}`)} />)}</datalist></label>
-                                </div>
+                                <dl className="grid grid-cols-2 gap-3 break-words text-sm">
+                                    <div><dt className="text-gold">{t('merchant.name')}</dt><dd className="mt-1 text-cream">{merchant.name || t('merchant.unnamed')}</dd></div>
+                                    <div><dt className="text-gold">{t('merchant.location')}</dt><dd className="mt-1 text-cream">{merchant.location || '—'}</dd></div>
+                                    <div><dt className="text-gold">{t('merchant.alignment')}</dt><dd className="mt-1 text-cream">{ALIGNMENTS.some((value) => value === alignmentValue(merchant.alignment)) ? t(`merchant.alignment.${alignmentValue(merchant.alignment)}` as 'merchant.alignment.neutral') : merchant.alignment}</dd></div>
+                                    <div><dt className="text-gold">{t('merchant.species')}</dt><dd className="mt-1 text-cream">{SPECIES.some((value) => value === (merchant.species ?? merchant.race)) ? t(`merchant.species.${merchant.species ?? merchant.race}` as 'merchant.species.Elf') : (merchant.species ?? merchant.race) || '—'}</dd></div>
+                                </dl>
                                 <div className="flex flex-wrap gap-3">
-                                    <button className={`${actionButton} ${actionColors.yellow}`} onClick={() => { const identity = generateIdentity(); const places = language === 'pt-BR' ? ['Pra\u00e7a do Mercado', 'Porto Antigo', 'Bairro das Lanternas', 'Estrada Real'] : ['Market Square', 'Old Harbor', 'Lantern Quarter', 'Kingsroad']; change({ name: identity.name, location: places[identity.locationIndex], alignment: identity.alignment, species: identity.species }) }}>
-                                        <Sparkles size={14} className="mr-2 inline" />{t('merchant.identity')}</button>
                                     <button className={`${actionButton} ${actionColors.purple}`} onClick={() => { setPreview(undefined); setGeneratorOpen(true) }}><Sparkles size={16} className="mr-2 inline" />{t('merchant.generateStock')}</button>
                                     <button className={`${actionButton} ${actionColors.blue}`} onClick={() => { const copy = structuredClone(merchant); copy.id = crypto.randomUUID(); copy.inventory.forEach((entry) => entry.id = crypto.randomUUID()); changeList([...merchants, copy]); setSelected(copy.id) }}>
                                         <Copy size={14} className="mr-2 inline" />{t('merchant.duplicate')}</button>
-                                    <button className={`${actionButton} ${actionColors.red}`} onClick={() => { if (window.confirm(t('merchant.confirmDelete'))) { if (sessionMerchant() === merchant.id) stopSession(); changeList(merchants.filter((entry) => entry.id !== merchant.id)); setSelected(merchants.find((entry) => entry.id !== merchant.id)?.id ?? '') } }}>
-                                        <Trash2 size={14} className="mr-2 inline" />{t('merchant.delete')}</button>
+                                    <button type="button" className={`${actionButton} ${actionColors.yellow}`} aria-label={t('merchant.edit')} title={t('merchant.edit')} aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
+                                        <Pencil size={16} aria-hidden="true" />
+                                    </button>
+                                    <button type="button" className={`${actionButton} ${actionColors.red}`} aria-label={t('merchant.delete')} title={t('merchant.delete')} onClick={() => { if (window.confirm(t('merchant.confirmDelete'))) { if (sessionMerchant() === merchant.id) stopSession(); changeList(merchants.filter((entry) => entry.id !== merchant.id)); setSelected(merchants.find((entry) => entry.id !== merchant.id)?.id ?? '') } }}>
+                                        <Trash2 size={16} aria-hidden="true" />
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -159,7 +191,7 @@ export function MerchantPage() {
                     </section>
                     {catalogStatus === 'error' && <p role="alert">{t('merchant.loadError')} <button className="secondary-button" onClick={() => setCatalogAttempt((value) => value + 1)}>{t('merchant.retry')}</button>
                     </p>}
-                    {preview && <section className={`${panel} border-gold/50`}>
+                    {preview && <section className={panel}>
                         <h2 className="font-display text-xl text-gold">{t('merchant.previewTitle')}</h2>
                         <p className="my-3 text-sm text-muted">{t('merchant.previewHint')}</p>
                         <p className="text-sm">{preview.entries.reduce((sum, entry) => sum + entry.quantity, 0)} {t('merchant.quantity')} {String.fromCharCode(183)} {t('merchant.cash')}: <CurrencyDisplay valueGp={stockCash(preview.entries, merchant.generation.modifiers)} />
@@ -172,8 +204,22 @@ export function MerchantPage() {
                     {!preview && <button className={`${actionButton} ${actionColors.red}`} onClick={() => setGeneratorOpen(false)}>{t('merchant.cancel')}</button>}
                     </ModalDialog>}
                     <section className={panel}>
+                        <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-gold">
+                            <Share2 size={19} />{t('merchant.share')}</h2>
+                        <p className="mb-4 text-sm text-muted">{t('merchant.sessionHint')}</p>{session.code && sessionMerchant() === merchant.id ? <div className="space-y-3">
+                            <p role="status">{t(session.status === 'online' ? 'merchant.online' : session.status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')} {String.fromCharCode(183)} {t('merchant.count')}: {session.count}</p>
+                            <strong className="block font-mono text-2xl tracking-widest text-gold">{session.code}</strong>
+                            <div className="flex flex-wrap gap-3">
+                                <button className="secondary-button" onClick={() => void copyShopLink()}>{t('merchant.copy')}</button>
+                                <button className="secondary-button" onClick={stopSession}>{t('merchant.stop')}</button>
+                            </div>
+                        </div> : <button disabled={dirty || saveStatus !== 'saved'} className="primary-button" onClick={() => { void startSession(merchant.id, publicSnapshot(merchant, language)).catch(() => setMessage(t('merchant.offline'))) }}>{t('merchant.share')}</button>}</section>
+                    <section className={panel}>
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <h2 className="font-display text-xl text-gold">{t('merchant.cash')}</h2>
+                            <h2 className="flex items-center gap-2 font-display text-xl text-gold">
+                                <HandCoins size={19} className="shrink-0" aria-hidden="true" />{t('merchant.cash')}
+                            </h2>
+                            <button className="icon-button ml-auto shrink-0" aria-label={t('merchant.cashSettings')} title={t('merchant.cashSettings')} onClick={() => setCashSettingsOpen(true)}><Settings size={18} /></button>
                         </div>
                         <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
                             {COIN_UNITS.map((unit) => {
@@ -190,12 +236,12 @@ export function MerchantPage() {
                                 </label>
                             })}
                         </div>
-                        <label className="mt-4 flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />{t('merchant.showCash')}</label>
                     </section>
                     <section className={panel}>
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                            <h2 className="font-display text-xl text-gold">{t('merchant.inventory')}</h2>
+                            <h2 className="flex items-center gap-2 font-display text-xl text-gold">
+                                <Store size={19} className="shrink-0" aria-hidden="true" />{t('merchant.inventory')}
+                            </h2>
                             <div className="flex flex-wrap gap-2">
                                 <button disabled={catalogStatus !== 'ready'} className={actionButton + ' ' + actionColors.blue} onClick={() => setCatalogOpen(true)}>{t('merchant.catalog')}</button>
                                 <button className={actionButton + ' ' + actionColors.green} onClick={() => setCustomDraft({ entry: createEntry(customItem(), true), editing: false })}>{t('merchant.custom')}</button>
@@ -208,24 +254,29 @@ export function MerchantPage() {
                             onEdit: (entry) => setCustomDraft({ entry: structuredClone(entry), editing: true }),
                             onRemove: (id) => change({ inventory: merchant.inventory.filter((entry) => entry.id !== id) }),
                         }} />
-                        {catalogOpen && <CatalogPickerModal items={resolveFamilies(available).flat()} onAdd={(item) => change({ inventory: [...merchant.inventory, createEntry(item)] })} onClose={() => setCatalogOpen(false)} />}
+                        {catalogOpen && <CatalogPickerModal items={resolveFamilies(available).flat()} onAdd={(item) => { change({ inventory: [...merchant.inventory, createEntry(item)] }); showNotification({ type: 'itemAdded', item }) }} onClose={() => setCatalogOpen(false)} />}
                         {customDraft && <CustomItemModal entry={customDraft.entry} editing={customDraft.editing} onClose={() => setCustomDraft(undefined)} onSave={(entry) => {
                             change({ inventory: customDraft.editing ? merchant.inventory.map((current) => current.id === entry.id ? entry : current) : [...merchant.inventory, entry] })
                             setCustomDraft(undefined)
                         }} />}
                     </section>
-                    <section className={`${panel} border-gold/30`}>
-                        <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-gold">
-                            <Share2 size={19} />{t('merchant.share')}</h2>
-                        <p className="mb-4 text-sm text-muted">{t('merchant.sessionHint')}</p>{session.code && sessionMerchant() === merchant.id ? <div className="space-y-3">
-                            <p role="status">{t(session.status === 'online' ? 'merchant.online' : session.status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')} {String.fromCharCode(183)} {t('merchant.count')}: {session.count}</p>
-                            <strong className="block font-mono text-2xl tracking-widest text-gold">{session.code}</strong>
-                            <div className="flex flex-wrap gap-3">
-                                <button className="secondary-button" onClick={() => { const url = new URL(`${import.meta.env.BASE_URL}merchant/shared/${session.code}`, window.location.origin).href; void navigator.clipboard.writeText(url).then(() => setMessage(t('merchant.copied'))).catch(() => setMessage(url)) }}>{t('merchant.copy')}</button>
-                                <button className="secondary-button" onClick={stopSession}>{t('merchant.stop')}</button>
-                            </div>
-                        </div> : <button disabled={dirty || saveStatus !== 'saved'} className="primary-button" onClick={() => { void startSession(merchant.id, publicSnapshot(merchant, language)).catch(() => setMessage(t('merchant.offline'))) }}>{t('merchant.share')}</button>}</section>
                 </div>}</div>
+            {merchant && editOpen && <MerchantEditModal key={merchant.id} merchant={merchant} onClose={() => setEditOpen(false)} onSave={(draft) => { change(draft); setEditOpen(false) }} />}
+            {merchant && portraitOpen && <PortraitModal key={merchant.id} hasPortrait={Boolean(merchant.photo)} onClose={() => setPortraitOpen(false)} onSave={(photo) => { change({ photo }); setPortraitOpen(false) }} />}
+            {merchant && cashSettingsOpen && <ModalDialog title={t('merchant.cashSettings')} titleId="merchant-cash-settings-title" eyebrow={t('merchant.cash')} icon={<Settings size={20} />} onClose={() => setCashSettingsOpen(false)}>
+                <label className="flex items-center gap-2 text-sm text-gold"><input type="checkbox" checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />{t('merchant.showCash')}</label>
+            </ModalDialog>}
+            <Notification
+                text={notification?.type === 'itemAdded' ? <Trans
+                    i18nKey="merchant.itemAdded"
+                    values={{ name: itemName(notification.item, language) }}
+                    components={{ itemName: <strong /> }}
+                /> : notification?.type === 'linkCopied' ? t('merchant.copied') : undefined}
+                textColor="#ffffff"
+                icon={<Check size={16} />}
+                iconColor="#4ade80"
+                notificationKey={notification?.revision}
+            />
             {detail && <ItemModal item={detail} onClose={() => setDetail(undefined)} />}
         </div>
     </main>

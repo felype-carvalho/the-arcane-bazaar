@@ -6,6 +6,7 @@ import { CurrencyDisplay } from '@/features/catalog/components/pricing/CurrencyD
 import { joinSession } from '../api/session'
 import type { MerchantPublicSnapshot } from '../types'
 import { Inventory } from './Inventory'
+import { MerchantPortrait } from './MerchantPortrait'
 
 export function SharedMerchant() {
     const { code = '' } = useParams()
@@ -26,7 +27,7 @@ export function SharedMerchant() {
             <p role="status" className={status === 'online' ? 'text-gold' : 'text-muted'}>{t(status === 'online' ? 'merchant.online' : status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')}</p>
             {status === 'offline' && <button className="secondary-button" onClick={() => setAttempt((value) => value + 1)}>{t('merchant.retry')}</button>}
             {snapshot && <>
-                <header className="flex items-center gap-5">{snapshot.photo && <img className="h-24 w-24 rounded-lg object-cover" src={snapshot.photo} alt={t('merchant.photoAlt')} />}<div>
+                <header className="flex items-center gap-5"><MerchantPortrait photo={snapshot.photo} alt={t('merchant.photoAlt')} className="h-24 w-24 rounded-lg" /><div>
                     <h1 className="font-display text-3xl text-gold">{snapshot.name || t('merchant.unnamed')}</h1>
                     <p className="mt-2 text-muted">{snapshot.location}</p>
                     {(snapshot.species || snapshot.race) && <p><span className="text-gold">{t('merchant.species')}: </span>{SPECIES.some((value) => value === (snapshot.species ?? snapshot.race)) ? t(`merchant.species.${snapshot.species ?? snapshot.race}` as 'merchant.species.Elf') : snapshot.species ?? snapshot.race}</p>}

@@ -65,6 +65,19 @@ describe('merchant generation', () => {
     })
 })
 describe('merchant prices, backups and public data', () => {
+    it.each(['https://example.com/portrait.webp', 'http://example.com/portrait.png', 'data:image/webp;base64,AAA', ''])('round-trips portrait %s through backups and public snapshots', (photo) => {
+        const state = createDefaultProfileState()
+        const merchant = { ...createMerchant(), photo }
+        state.profiles[0].merchants = [merchant]
+        expect(parseSettingsBackup(serializeSettingsBackup(state))).toEqual(state)
+        expect(validSnapshot(publicSnapshot(merchant, 'en-US'))).toBe(true)
+    })
+
+    it.each(['javascript:alert(1)', 'file:///image.png', '//example.com/image.png', 'data:text/html,bad', 'https://user:password@example.com/image.png'])('rejects portrait %s locally and in shared data', (photo) => {
+        const merchant = { ...createMerchant(), photo }
+        expect(isMerchantList([merchant])).toBe(false)
+        expect(validSnapshot(publicSnapshot(merchant, 'en-US'))).toBe(false)
+    })
     it('uses the player purchase price and preserves a zero manual price', () => {
         const merchant = createMerchant()
         const entry = createEntry(candidates()[0])

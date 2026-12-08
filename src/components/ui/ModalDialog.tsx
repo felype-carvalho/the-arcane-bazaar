@@ -3,6 +3,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 interface ModalDialogProps {
+    bodyClassName?: string
     children?: ReactNode
     dialogHeight?: CSSProperties['height']
     dialogWidth?: CSSProperties['width']
@@ -14,7 +15,7 @@ interface ModalDialogProps {
     titleId: string
 }
 
-export function ModalDialog({ children, dialogHeight, dialogWidth, eyebrow, icon, inactive = false, onClose, title, titleId }: ModalDialogProps) {
+export function ModalDialog({ bodyClassName = 'min-h-0 overflow-y-auto p-6 md:p-8', children, dialogHeight, dialogWidth, eyebrow, icon, inactive = false, onClose, title, titleId }: ModalDialogProps) {
     const { t } = useInterfaceTranslation()
     const dialogRef = useRef<HTMLDivElement>(null)
     const hasFocusedRef = useRef(false)
@@ -67,7 +68,7 @@ export function ModalDialog({ children, dialogHeight, dialogWidth, eyebrow, icon
                     </div>
                     <button className="icon-button" onClick={onClose} aria-label={t("common.closeNamed", { name: title.toLocaleLowerCase() })}><X size={20} /></button>
                 </div>
-                {children && <div className="min-h-0 overflow-y-auto p-6 md:p-8">{children}</div>}
+                {children && <div className={bodyClassName}>{children}</div>}
             </div>
         </div>
     )
