@@ -14,6 +14,7 @@ import { ItemModal } from '@/features/catalog/components/item/ItemModal'
 import { CurrencyDisplay } from '@/features/catalog/components/pricing/CurrencyDisplay'
 import { PricingModifierFields } from '@/features/catalog/components/pricing/PricingModifierFields'
 import type { Item } from '@/features/catalog/types'
+import nightMarketBackground from '../assets/night-market-medieval.png'
 import type { Merchant, MerchantInventoryEntry } from '../types'
 import { createMerchant, createEntry, customItem, entryPrice, generateInventory, publicSnapshot, SHOP_CATEGORIES, stockCash } from '../model/merchant'
 import { MerchantEditModal } from './MerchantEditModal'
@@ -116,14 +117,18 @@ export function MerchantPage() {
         }
     }
 
-    return <main aria-label={t('merchant.title')} className="[&_label]:text-gold [&_.field-label]:text-gold [&_input]:text-cream [&_select]:text-cream [&_textarea]:text-cream min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
+    return <main
+        aria-label={t('merchant.title')}
+        className="[&_label]:text-gold [&_.field-label]:text-gold [&_input]:text-cream [&_select]:text-cream [&_textarea]:text-cream min-h-0 flex-1 overflow-y-auto bg-app bg-cover bg-center bg-no-repeat p-4 md:p-8"
+        style={{ backgroundImage: `linear-gradient(180deg, rgb(9 11 21 / 78%), rgb(9 11 21 / 36%)), url("${nightMarketBackground}")` }}
+    >
         <div className="mx-auto max-w-7xl">
             <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <p className="mb-2 flex items-center gap-2 text-gold">
                         <Store size={18} />THE ARCANE BAZAAR</p>
                     <h1 className="font-display text-3xl text-cream">{t('merchant.title')}</h1>
-                    <p className="mt-2 max-w-2xl text-sm text-muted">{t('merchant.intro')}</p>
+                    <p className="mt-2 max-w-2xl text-sm text-silver">{t('merchant.intro')}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                 <button className={`${actionButton} ${actionColors.green}`} onClick={add}>
@@ -132,7 +137,7 @@ export function MerchantPage() {
                 </div>
             </header>
             <div className="mb-5 flex flex-wrap items-center gap-3">
-                <p role="status" className="text-sm text-muted">{t(`merchant.${saveStatus}`)}</p>{saveStatus === 'saveError' && <button className="secondary-button" onClick={() => changeList(merchants)}>{t('merchant.retry')}</button>}{message && <p role="status" className="text-sm text-gold">{message}</p>}</div>
+                <p role="status" className="text-sm text-silver">{t(`merchant.${saveStatus}`)}</p>{saveStatus === 'saveError' && <button className="secondary-button" onClick={() => changeList(merchants)}>{t('merchant.retry')}</button>}{message && <p role="status" className="text-sm text-gold">{message}</p>}</div>
             <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
                 <aside className={panel}>
                     <input className="field w-full" aria-label={t('merchant.search')} placeholder={t('merchant.search')} value={search} onChange={(event) => setSearch(event.target.value)} />

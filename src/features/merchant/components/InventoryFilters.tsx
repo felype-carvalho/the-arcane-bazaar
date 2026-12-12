@@ -21,7 +21,7 @@ export function InventoryFilters({ items, filters, onChange, onOpenChange }: { i
             <SlidersHorizontal size={16} />{t('merchant.filters')}{active > 0 && <span>({active})</span>}
         </button>
         {open && createPortal(<ModalDialog title={t('merchant.filters')} titleId="merchant-filters-title" eyebrow={t('merchant.inventory')} icon={<SlidersHorizontal size={20} />} onClose={() => setVisible(false)} dialogWidth="min(800px, 100%)" dialogHeight="min(780px, 100dvh - 32px)" bodyClassName="flex min-h-0 flex-1 flex-col">
-            <FilterPanel merchantLayout filters={filters}
+            <FilterPanel layout="merchant" filters={filters}
                 availableRarities={RARITIES.filter((rarity) => available.some((item) => item.rarity === rarity || item.availableRarities?.includes(rarity)))}
                 availableCategories={[...new Set(available.flatMap((item) => item.categories))]}
                 availableSources={[...new Set(available.map((item) => item.source))]}

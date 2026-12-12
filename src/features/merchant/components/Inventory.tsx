@@ -3,8 +3,9 @@ import { customItem } from '../model/merchant'
 import { ItemModal } from '@/features/catalog/components/item/ItemModal'
 import { Pagination } from '@/features/catalog/components/listing/Pagination'
 import { useState } from 'react'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useInterfaceTranslation } from '@/app/i18n'
+import { Tooltip } from '@/components/ui/Tooltip'
 import { CurrencyDisplay } from '@/features/catalog/components/pricing/CurrencyDisplay'
 import type { MerchantInventoryEntry, MerchantPublicSnapshot } from '../types'
 import { TypeMark, RarityBadge } from '@/features/catalog/components/item/ItemBadges'
@@ -54,7 +55,7 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
             <InventoryFilters items={items} filters={filters} onChange={(next) => { setFilters(next); setPage(1) }} />
         </div>
         <div className="overflow-x-auto rounded border border-border">
-            <table className="w-full min-w-[640px] text-left text-sm [&_td]:px-2! [&_.table-sort]:px-2!" aria-label={t('merchant.inventory')}>
+            <table className="w-full min-w-[640px] text-left text-sm [&_td]:px-2! [&_.table-sort]:px-2! [&_.table-heading]:px-2!" aria-label={t('merchant.inventory')}>
                 <thead className="bg-panel-strong"><tr>
                     {header('name', t('merchant.name'))}
                     {header('type', t('merchant.type'))}
@@ -63,14 +64,14 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
                     {header('quantity', t('merchant.quantity'))}
                     {editor && header('manualPrice', t('merchant.price'))}
                     {header('price', t(editor ? 'merchant.calculatedPrice' : 'merchant.price'))}
-                    <th scope="col" className="p-3 text-xs text-gold">{t('merchant.actions')}</th>
+                    <th scope="col"><span className="table-heading">{t('merchant.actions')}</span></th>
                 </tr></thead>
                 <tbody>{entries.slice((safePage - 1) * pageSize, safePage * pageSize).map((entry) => {
                     const source = editable.get(entry.id)
                     return <tr key={entry.id} className="catalog-row align-middle">
                         <td className="min-w-32 max-w-md p-3">
                             {entry.item ? <button className="text-left font-display text-[13px] font-semibold text-cream" onClick={() => setDetail(entry.item)}>{entry.name}</button> : <span className="font-semibold">{entry.name}</span>}
-                            {entry.item?.source && <span className="ml-2"><SourceChip source={entry.item.source} /></span>}
+                            {!editor && entry.item?.source && <span className="ml-2"><SourceChip source={entry.item.source} /></span>}
                         </td>
                         <td className="p-3"><TypeMark type={entry.type as Item['type']} /></td>
                         <td className="p-3 text-[12px] font-semibold"><ItemCategories categories={entry.item?.categories ?? []} /></td>
@@ -80,11 +81,18 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
                             if (event.target.value !== '' && Number.isSafeInteger(value) && value >= 0) editor.onChange(entry.id, { quantity: value })
                         }} /> : entry.quantity}</td>
                         {editor && source && <td className="p-3">
-                            <input aria-label={t('merchant.price')} className="field w-24" placeholder={t('merchant.automatic')} type="number" min={0} step="any" value={source.manualPrice ?? ''} onChange={(event) => {
-                                const value = event.target.value
-                                if (value === '' || Number.isFinite(Number(value)) && Number(value) >= 0) editor.onChange(entry.id, { manualPrice: value === '' ? null : Number(value) })
-                            }} />
-                            {source.manualPrice !== null && <button className="mt-1 block text-xs text-gold" onClick={() => editor.onChange(entry.id, { manualPrice: null })}>{t('merchant.restore')}</button>}
+                            <div className="relative w-28">
+                                <input aria-label={t('merchant.price')} className={`field w-full ${source.manualPrice === null ? '' : 'pr-9!'}`} placeholder={t('merchant.automatic')} type="number" min={0} step="any" value={source.manualPrice ?? ''} onChange={(event) => {
+                                    const value = event.target.value
+                                    if (value === '' || Number.isFinite(Number(value)) && Number(value) >= 0) editor.onChange(entry.id, { manualPrice: value === '' ? null : Number(value) })
+                                }} />
+                                {source.manualPrice !== null && <Tooltip content={t('merchant.restore')}>
+                                    <button type="button" aria-label={t('merchant.restore')} className="icon-button absolute top-1/2 right-1 size-7! -translate-y-1/2 text-gold" onClick={(event) => {
+                                        event.currentTarget.parentElement?.querySelector('input')?.focus()
+                                        editor.onChange(entry.id, { manualPrice: null })
+                                    }}><RotateCcw size={14} aria-hidden="true" /></button>
+                                </Tooltip>}
+                            </div>
                         </td>}
                         <td className="p-3 font-display text-xs font-semibold text-gold-bright">{entry.price === null ? t('merchant.undefined') : <CurrencyDisplay valueGp={entry.price} />}</td>
                         <td className="p-3"><div className="flex gap-2">

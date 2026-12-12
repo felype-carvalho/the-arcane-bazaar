@@ -27,4 +27,21 @@ describe('complete merchant item editor', () => {
         expect(close).toHaveBeenCalledOnce()
         expect(save).toHaveBeenCalledOnce()
     })
+
+    it('removes one table row and saves the other rows and column headings', async () => {
+        const user = userEvent.setup()
+        const table = { type: 'table' as const, caption: 'Results', columns: ['Roll', 'Result'], rows: [['1', 'Copper'], ['2', 'Silver']] }
+        const entry = createEntry({ ...customItem('Prize table'), descriptionBlocks: [table] }, true)
+        const save = vi.fn()
+        render(<CustomItemModal entry={entry} editing onSave={save} onClose={vi.fn()} />)
+
+        await user.click(screen.getByText('Advanced Settings'))
+        expect(screen.getByRole('heading', { name: 'Table' })).toBeInTheDocument()
+        const [, firstRow] = within(screen.getByRole('table')).getAllByRole('row')
+        await user.click(within(firstRow).getByRole('button', { name: 'Remove row' }))
+        await user.click(screen.getByRole('button', { name: 'Save item' }))
+        expect(save).toHaveBeenCalledWith(expect.objectContaining({
+            item: expect.objectContaining({ descriptionBlocks: [{ ...table, rows: [['2', 'Silver']] }] }),
+        }))
+    })
 })

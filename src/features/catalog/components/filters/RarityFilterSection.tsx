@@ -8,11 +8,12 @@ interface RarityFilterSectionProps {
     options: readonly Rarity[]
     selected: readonly Rarity[]
     onToggle: (rarity: Rarity) => void
+    defaultOpen?: boolean
 }
 
-export function RarityFilterSection({ options, selected, onToggle }: RarityFilterSectionProps) {
+export function RarityFilterSection({ options, selected, onToggle, defaultOpen = false }: RarityFilterSectionProps) {
     const { t, label } = useInterfaceTranslation()
-    const [isOpen, setIsOpen] = useState(false)
+    const [isOpen, setIsOpen] = useState(defaultOpen)
     const optionsId = useId()
     const availableRarities = RARITIES.filter((rarity) => options.includes(rarity))
     const scaleRarities = availableRarities.filter((rarity) => rarity !== 'Varies' && rarity !== 'Unknown')

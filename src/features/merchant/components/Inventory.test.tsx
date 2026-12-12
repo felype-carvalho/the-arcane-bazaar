@@ -50,4 +50,40 @@ describe('merchant inventory table', () => {
         expect(screen.getByRole('button', { name: 'Item 00' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
     })
+
+    it('opens every filter section, scopes the source display and restores a zero manual price', async () => {
+        const user = userEvent.setup()
+        const merchant = createMerchant()
+        const entry = { ...createEntry({ ...customItem('Lantern'), source: 'XPHB' }), manualPrice: 0 }
+        merchant.inventory = [entry]
+        const editor = { entries: merchant.inventory, onChange: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() }
+        const snapshot = publicSnapshot(merchant, 'en-US')
+        const view = render(<Inventory snapshot={snapshot} editor={editor} />)
+
+        expect(within(screen.getByRole('table')).queryByText("PHB'24")).not.toBeInTheDocument()
+        const price = screen.getByRole('spinbutton', { name: 'Final price (GP)' })
+        const restore = screen.getByRole('button', { name: 'Restore automatic price' })
+        expect(price).toHaveValue(0)
+        restore.focus()
+        await user.keyboard('{Enter}')
+        expect(editor.onChange).toHaveBeenCalledWith(entry.id, { manualPrice: null })
+        expect(price).toHaveFocus()
+
+        await user.click(screen.getByRole('button', { name: 'Filters' }))
+        const dialog = within(screen.getByRole('dialog', { name: 'Filters' }))
+        expect(dialog.getAllByRole('button', { expanded: true }).map((button) => button.textContent))
+            .toEqual(['Item type', 'Category', 'Rarity', 'Source'])
+        expect(dialog.getAllByRole('button', { name: 'All' })).toHaveLength(2)
+        const search = dialog.getByRole('textbox')
+        const common = dialog.getByRole('radio', { name: 'Mundane' })
+        await user.type(search, 'Lantern')
+        await user.click(common)
+        await user.click(dialog.getByRole('button', { name: 'Clear all filters' }))
+        expect(search).toHaveValue('')
+        expect(common).not.toBeChecked()
+        await user.keyboard('{Escape}')
+
+        view.rerender(<Inventory snapshot={snapshot} />)
+        expect(within(screen.getByRole('table')).getByText("PHB'24")).toBeInTheDocument()
+    })
 })

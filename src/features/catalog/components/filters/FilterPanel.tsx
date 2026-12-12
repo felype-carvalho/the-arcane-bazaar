@@ -14,7 +14,7 @@ const TYPES: ItemType[] = ['Magic', 'Common']
 export type FilterGroup = Exclude<keyof ItemFilters, 'search'>
 
 interface FilterPanelProps {
-    merchantLayout?: boolean
+    layout?: 'catalog' | 'merchant'
     filters: ItemFilters
     availableRarities: readonly Rarity[]
     availableCategories: readonly Category[]
@@ -28,8 +28,11 @@ interface FilterPanelProps {
     onClose?: () => void
 }
 
-export function FilterPanel({ merchantLayout = false, filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onClear, onClose }: FilterPanelProps) {
+export function FilterPanel({ layout = 'catalog', filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onClear, onClose }: FilterPanelProps) {
     const { t } = useInterfaceTranslation()
+    const merchantLayout = layout === 'merchant'
+    const categorySection = <CategoryFilterSection key="category" options={availableCategories} selected={filters.categories} onSelect={onCategorySelect} itemType={filters.types[0] ?? 'Common'} />
+    const raritySection = (!filters.types.length || filters.types[0] === 'Magic') && <RarityFilterSection key="rarity" options={availableRarities} selected={filters.rarities} onToggle={(rarity) => onToggle('rarities', rarity)} defaultOpen={merchantLayout} />
     return (
         <aside className="flex h-full min-h-0 flex-col bg-panel" aria-label={t("filters.region")}>
             {!merchantLayout && <div className="flex items-start justify-between border-b border-border px-5 py-4">
@@ -37,8 +40,8 @@ export function FilterPanel({ merchantLayout = false, filters, availableRarities
                 {onClose && <button className="icon-button" onClick={onClose} aria-label={t("filters.close")}><X size={18} /></button>}
             </div>}
 
-            <div className={`arcane-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4 ${merchantLayout ? "grid content-start gap-x-6 md:grid-cols-2" : ""}`}>
-                <label className="relative block md:col-span-2">
+            <div className="arcane-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
+                <label className="relative block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-violet-300" size={15} />
                     <span className="sr-only">{t("filters.searchLabel")}</span>
                     <input
@@ -49,12 +52,12 @@ export function FilterPanel({ merchantLayout = false, filters, availableRarities
                     />
                 </label>
 
-                {merchantLayout && <button className="secondary-button md:col-span-2" aria-pressed={!filters.types.length} onClick={() => { for (const type of filters.types) onToggle('types', type) }}>{t("merchant.all")}</button>}
                 <FilterGroupSection title={t("filters.type")} group="types" options={TYPES} selected={filters.types} onToggle={onToggle} onSingleSelect={(value) => onTypeSelect(value as ItemType)} selectionMode="single" showTypeMarks defaultOpen />
-                {(!filters.types.length || filters.types[0] === 'Magic') && <RarityFilterSection options={availableRarities} selected={filters.rarities} onToggle={(rarity) => onToggle('rarities', rarity)} />}
-                <CategoryFilterSection options={availableCategories} selected={filters.categories} onSelect={onCategorySelect} itemType={filters.types[0] ?? 'Common'} />
-                <SourceFilterSection options={availableSources} selected={filters.sources} onSelect={onSourceSelect} />
-                {/* <FilterGroupSection title="Availability" group="availabilities" options={AVAILABILITIES} selected={filters.availabilities} onToggle={onToggle} /> */}
+                <div className={merchantLayout ? "grid gap-x-6 md:grid-cols-2" : "contents"}>
+                    {merchantLayout ? [categorySection, raritySection] : [raritySection, categorySection]}
+                    <SourceFilterSection options={availableSources} selected={filters.sources} onSelect={onSourceSelect} defaultOpen={merchantLayout} />
+                    {/* <FilterGroupSection title="Availability" group="availabilities" options={AVAILABILITIES} selected={filters.availabilities} onToggle={onToggle} /> */}
+                </div>
             </div>
 
             <div className="border-t border-border p-4">
@@ -65,13 +68,14 @@ export function FilterPanel({ merchantLayout = false, filters, availableRarities
     )
 }
 
-function SourceFilterSection({ options, selected, onSelect }: {
+function SourceFilterSection({ options, selected, onSelect, defaultOpen = false }: {
     options: readonly string[]
     selected: readonly string[]
     onSelect: (value: string) => void
+    defaultOpen?: boolean
 }) {
     const { t } = useInterfaceTranslation()
-    const [isOpen, setIsOpen] = useState(false)
+    const [isOpen, setIsOpen] = useState(defaultOpen)
     const instanceId = useId()
     const optionsId = `filter-sources-${instanceId}-options`
     const selectedSources = new Set(selected.map(normalizeSource))

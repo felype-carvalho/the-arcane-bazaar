@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, RefreshCw, Save, X } from 'lucide-react'
 import { ModalDialog } from '@/components/ui/ModalDialog'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { areCatalogTextsLoaded, loadCatalogTexts, presentItem } from '@/features/catalog/model/item-translations'
@@ -35,7 +35,7 @@ export function CustomItemModal(props: CustomItemModalProps) {
     }, [ready, attempt])
     if (!ready) return <ModalDialog title={t('merchant.editItem')} titleId="merchant-editor-loading" eyebrow={t('merchant.inventory')} icon={<Pencil size={20} />} onClose={props.onClose}>
         <p role="status">{t(failed ? 'merchant.loadError' : 'merchant.connecting')}</p>
-        {failed && <button className="secondary-button" onClick={() => setAttempt((value) => value + 1)}>{t('merchant.retry')}</button>}
+        {failed && <button className="secondary-button" onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={14} aria-hidden="true" />{t('merchant.retry')}</button>}
     </ModalDialog>
     return <ItemEditorForm {...props} />
 }
@@ -61,7 +61,7 @@ function ItemEditorForm({ entry, editing, catalogItems = [], onSave, onClose }: 
     return <ModalDialog title={t(editing ? 'merchant.editItem' : 'merchant.custom')} titleId="merchant-custom-title" eyebrow={t('merchant.inventory')} icon={<Pencil size={20} />} onClose={onClose} dialogWidth="min(900px, 100%)">
         <form className="space-y-4" onSubmit={submit}>
             <label className="block text-sm text-gold">{t('merchant.name')}<input autoFocus required pattern=".*\S.*" className="field mt-1 w-full" value={item.name} onChange={(event) => change({ name: event.target.value })} /></label>
-            <label className="block text-sm text-gold">{t('merchant.description')}<textarea className="field mt-1 w-full" value={item.description} onChange={(event) => change({ description: event.target.value, descriptionBlocks: [{ type: 'paragraph', text: event.target.value }] })} /></label>
+            <label className="block text-sm text-gold">{t('merchant.description')}<textarea className="field mt-1 min-h-16 w-full resize-y py-2!" value={item.description} onChange={(event) => change({ description: event.target.value, descriptionBlocks: [{ type: 'paragraph', text: event.target.value }] })} /></label>
             <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm text-gold">{t('merchant.type')}<select className="field mt-1 w-full" value={item.type} onChange={(event) => change({ type: event.target.value as Item['type'] })}><option value="Common">{t('merchant.common')}</option><option value="Magic">{t('merchant.magic')}</option></select></label>
                 <label className="text-sm text-gold">{t('merchant.rarity')}<select className="field mt-1 w-full" value={item.rarity} onChange={(event) => change({ rarity: event.target.value as Item['rarity'] })}>{RARITIES.map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
@@ -86,8 +86,8 @@ function ItemEditorForm({ entry, editing, catalogItems = [], onSave, onClose }: 
             </div></details>
             {pending && <p role="status" className="text-sm text-gold">{t('merchant.selectConfiguration')}</p>}
             <div className="flex flex-wrap justify-end gap-3">
-                <button type="button" className="primary-button" onClick={onClose}>{t('merchant.cancel')}</button>
-                <button type="submit" disabled={pending} className={`${merchantAction} ${merchantColors.green}`}>{t('merchant.saveItem')}</button>
+                <button type="button" className="primary-button" onClick={onClose}><X size={14} aria-hidden="true" />{t('merchant.cancel')}</button>
+                <button type="submit" disabled={pending} className={`${merchantAction} ${merchantColors.green}`}><Save size={14} aria-hidden="true" />{t('merchant.saveItem')}</button>
             </div>
         </form>
     </ModalDialog>
