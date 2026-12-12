@@ -15,7 +15,7 @@ import { CurrencyDisplay } from '@/features/catalog/components/pricing/CurrencyD
 import { PricingModifierFields } from '@/features/catalog/components/pricing/PricingModifierFields'
 import type { Item } from '@/features/catalog/types'
 import type { Merchant, MerchantInventoryEntry } from '../types'
-import { createMerchant, createEntry, customItem, entryPrice, generateInventory, publicSnapshot, resolveFamilies, SHOP_CATEGORIES, stockCash } from '../model/merchant'
+import { createMerchant, createEntry, customItem, entryPrice, generateInventory, publicSnapshot, SHOP_CATEGORIES, stockCash } from '../model/merchant'
 import { MerchantEditModal } from './MerchantEditModal'
 import { PortraitModal } from './PortraitModal'
 import { MerchantPortrait } from './MerchantPortrait'
@@ -181,7 +181,7 @@ export function MerchantPage() {
                     </section>
                     {generatorOpen && <ModalDialog title={t('merchant.generator')} titleId="merchant-generator-title" eyebrow={t('merchant.title')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => { setGeneratorOpen(false); setPreview(undefined) }}>
                     <section className={panel}>
-                        
+
                         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             <label className="text-sm text-muted">{t('merchant.shop')}<select className="field mt-1 w-full" value={merchant.generation.shopType} onChange={(event) => { setPreview(undefined); change({ generation: { ...merchant.generation, shopType: event.target.value } }) }}>{Object.keys(SHOP_CATEGORIES).map((key) => <option key={key} value={key}>{t(`merchant.shop.${key}` as 'merchant.shop.general')}</option>)}</select>
                             </label>{(['level', 'players', 'mundaneCount', 'variance'] as const).map((key) => <label key={key} className="text-sm text-muted">{t(key === 'mundaneCount' ? 'merchant.mundane' : `merchant.${key}`)}<input className="field mt-1 w-full" type="number" min={key === 'mundaneCount' || key === 'variance' ? 0 : 1} max={key === 'level' ? 20 : key === 'variance' ? 100 : undefined} step={key === 'variance' ? 'any' : 1} value={merchant.generation[key]} onChange={(event) => { const number = Number(event.target.value); if (numeric(event.target.value, key === 'mundaneCount' || key === 'variance' ? 0 : 1, key === 'level' ? 20 : key === 'variance' ? 100 : Number.MAX_SAFE_INTEGER) && (key === 'variance' || Number.isSafeInteger(number))) { setPreview(undefined); change({ generation: { ...merchant.generation, [key]: number } }) } }} />
@@ -207,13 +207,16 @@ export function MerchantPage() {
                         <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-gold">
                             <Share2 size={19} />{t('merchant.share')}</h2>
                         <p className="mb-4 text-sm text-muted">{t('merchant.sessionHint')}</p>{session.code && sessionMerchant() === merchant.id ? <div className="space-y-3">
-                            <p role="status">{t(session.status === 'online' ? 'merchant.online' : session.status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')} {String.fromCharCode(183)} {t('merchant.count')}: {session.count}</p>
+                            <p role="status" className="flex items-center gap-2">
+                                {session.status === 'online' && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-red-500 motion-safe:animate-pulse" />}
+                                <span>{t(session.status === 'online' ? 'merchant.online' : session.status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')} {String.fromCharCode(183)} {t('merchant.count')}: {session.count}</span>
+                            </p>
                             <strong className="block font-mono text-2xl tracking-widest text-gold">{session.code}</strong>
                             <div className="flex flex-wrap gap-3">
-                                <button className="secondary-button" onClick={() => void copyShopLink()}>{t('merchant.copy')}</button>
-                                <button className="secondary-button" onClick={stopSession}>{t('merchant.stop')}</button>
+                                <button className={`${actionButton} ${actionColors.blue}`} onClick={() => void copyShopLink()}>{t('merchant.copy')}</button>
+                                <button className={`${actionButton} ${actionColors.red}`} onClick={stopSession}>{t('merchant.stop')}</button>
                             </div>
-                        </div> : <button disabled={dirty || saveStatus !== 'saved'} className="primary-button" onClick={() => { void startSession(merchant.id, publicSnapshot(merchant, language)).catch(() => setMessage(t('merchant.offline'))) }}>{t('merchant.share')}</button>}</section>
+                        </div> : <button disabled={dirty || saveStatus !== 'saved'} className={`${actionButton} ${actionColors.purple}`} onClick={() => { void startSession(merchant.id, publicSnapshot(merchant, language)).catch(() => setMessage(t('merchant.offline'))) }}>{t('merchant.share')}</button>}</section>
                     <section className={panel}>
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="flex items-center gap-2 font-display text-xl text-gold">
@@ -254,8 +257,8 @@ export function MerchantPage() {
                             onEdit: (entry) => setCustomDraft({ entry: structuredClone(entry), editing: true }),
                             onRemove: (id) => change({ inventory: merchant.inventory.filter((entry) => entry.id !== id) }),
                         }} />
-                        {catalogOpen && <CatalogPickerModal items={resolveFamilies(available).flat()} onAdd={(item) => { change({ inventory: [...merchant.inventory, createEntry(item)] }); showNotification({ type: 'itemAdded', item }) }} onClose={() => setCatalogOpen(false)} />}
-                        {customDraft && <CustomItemModal entry={customDraft.entry} editing={customDraft.editing} onClose={() => setCustomDraft(undefined)} onSave={(entry) => {
+                        {catalogOpen && <CatalogPickerModal items={available} onAdd={(item, catalogSelection) => { change({ inventory: [...merchant.inventory, { ...createEntry(item), catalogSelection }] }); showNotification({ type: 'itemAdded', item }) }} onClose={() => setCatalogOpen(false)} />}
+                        {customDraft && <CustomItemModal catalogItems={available} entry={customDraft.entry} editing={customDraft.editing} onClose={() => setCustomDraft(undefined)} onSave={(entry) => {
                             change({ inventory: customDraft.editing ? merchant.inventory.map((current) => current.id === entry.id ? entry : current) : [...merchant.inventory, entry] })
                             setCustomDraft(undefined)
                         }} />}

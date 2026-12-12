@@ -39,13 +39,13 @@ export function ModalDialog({ bodyClassName = 'min-h-0 overflow-y-auto p-6 md:p-
             if (event.key === 'Escape') onCloseRef.current()
             if (event.key !== 'Tab' || !dialog) return
 
-            const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
-                .filter((element) => !element.hasAttribute('disabled'))
+            const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'))
+                .filter((element) => !element.hasAttribute('disabled') && !element.closest('[hidden], [inert]') && (!element.closest('details:not([open])') || element.tagName === 'SUMMARY'))
             if (!focusable.length) return
 
             const first = focusable[0]
             const last = focusable[focusable.length - 1]
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus() }
             if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
         }
 

@@ -10,6 +10,7 @@ export interface MerchantGenerationSettings {
     modifiers: PricingModifiers
 }
 export interface MerchantInventoryEntry {
+    catalogSelection?: { familyId: string; groupId?: string; baseId?: string }
     id: string
     item: Item
     custom: boolean

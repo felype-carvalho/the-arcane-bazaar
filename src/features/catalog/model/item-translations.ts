@@ -74,15 +74,15 @@ export function loadCatalogTexts(fetcher: typeof fetch = fetch): Promise<void> {
     return textsPromise
 }
 
-export function itemName(item: Pick<Item, 'id' | 'name'>, language: string): string {
-    return language === 'pt-BR' ? catalogTranslations.items[item.id]?.name || item.name : item.name
+export function itemName(item: Pick<Item, 'id' | 'name' | 'textOverrides'>, language: string): string {
+    return language === 'pt-BR' && !item.textOverrides?.name ? catalogTranslations.items[item.id]?.name || item.name : item.name
 }
 
 function nameTooltip(name: (language: string) => string): string {
     return `English: ${name('en-US')}\nPortuguês: ${name('pt-BR')}`
 }
 
-export function itemNameTooltip(item: Pick<Item, 'id' | 'name'>): string {
+export function itemNameTooltip(item: Pick<Item, 'id' | 'name' | 'textOverrides'>): string {
     return nameTooltip((language) => itemName(item, language))
 }
 
@@ -99,8 +99,8 @@ export function formatCatalogItemName(name: string): string {
     return match ? `${match[2]}, ${match[1]}` : name
 }
 
-export function itemText(item: Pick<Item, 'id'>, text: string, language: string): string {
-    if (language !== 'pt-BR') return text
+export function itemText(item: Pick<Item, 'id' | 'textOverrides'>, text: string, language: string): string {
+    if (language !== 'pt-BR' || item.textOverrides?.texts?.includes(text)) return text
     if (/^[\s\d.,+−–\-/×%()½¼¾⅓⅔⅛⅜⅝⅞d]+$/i.test(text)) return text
     return catalogTranslations.items[item.id]?.texts?.[text] || catalogTranslations.shared[text] || text
 }

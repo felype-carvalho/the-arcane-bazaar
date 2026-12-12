@@ -14,6 +14,7 @@ const TYPES: ItemType[] = ['Magic', 'Common']
 export type FilterGroup = Exclude<keyof ItemFilters, 'search'>
 
 interface FilterPanelProps {
+    merchantLayout?: boolean
     filters: ItemFilters
     availableRarities: readonly Rarity[]
     availableCategories: readonly Category[]
@@ -27,17 +28,17 @@ interface FilterPanelProps {
     onClose?: () => void
 }
 
-export function FilterPanel({ filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onClear, onClose }: FilterPanelProps) {
+export function FilterPanel({ merchantLayout = false, filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onClear, onClose }: FilterPanelProps) {
     const { t } = useInterfaceTranslation()
     return (
         <aside className="flex h-full min-h-0 flex-col bg-panel" aria-label={t("filters.region")}>
-            <div className="flex items-start justify-between border-b border-border px-5 py-4">
+            {!merchantLayout && <div className="flex items-start justify-between border-b border-border px-5 py-4">
                 <h2 className="font-display text-sm uppercase tracking-[0.14em] text-gold">{t("catalog.filters")}</h2>
                 {onClose && <button className="icon-button" onClick={onClose} aria-label={t("filters.close")}><X size={18} /></button>}
-            </div>
+            </div>}
 
-            <div className="arcane-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
-                <label className="relative block">
+            <div className={`arcane-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4 ${merchantLayout ? "grid content-start gap-x-6 md:grid-cols-2" : ""}`}>
+                <label className="relative block md:col-span-2">
                     <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-violet-300" size={15} />
                     <span className="sr-only">{t("filters.searchLabel")}</span>
                     <input
@@ -48,8 +49,9 @@ export function FilterPanel({ filters, availableRarities, availableCategories, a
                     />
                 </label>
 
+                {merchantLayout && <button className="secondary-button md:col-span-2" aria-pressed={!filters.types.length} onClick={() => { for (const type of filters.types) onToggle('types', type) }}>{t("merchant.all")}</button>}
                 <FilterGroupSection title={t("filters.type")} group="types" options={TYPES} selected={filters.types} onToggle={onToggle} onSingleSelect={(value) => onTypeSelect(value as ItemType)} selectionMode="single" showTypeMarks defaultOpen />
-                {filters.types[0] === 'Magic' && <RarityFilterSection options={availableRarities} selected={filters.rarities} onToggle={(rarity) => onToggle('rarities', rarity)} />}
+                {(!filters.types.length || filters.types[0] === 'Magic') && <RarityFilterSection options={availableRarities} selected={filters.rarities} onToggle={(rarity) => onToggle('rarities', rarity)} />}
                 <CategoryFilterSection options={availableCategories} selected={filters.categories} onSelect={onCategorySelect} itemType={filters.types[0] ?? 'Common'} />
                 <SourceFilterSection options={availableSources} selected={filters.sources} onSelect={onSourceSelect} />
                 {/* <FilterGroupSection title="Availability" group="availabilities" options={AVAILABILITIES} selected={filters.availabilities} onToggle={onToggle} /> */}

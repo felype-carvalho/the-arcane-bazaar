@@ -51,6 +51,7 @@ export interface ItemImageReference {
 }
 
 export interface Item {
+    textOverrides?: { name?: boolean; texts?: string[] }
     id: string
     name: string
     icon: string
