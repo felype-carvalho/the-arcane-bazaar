@@ -166,7 +166,7 @@ describe('interface language', () => {
             return <ItemDetails item={item} selectedVariantOption={option} onVariantOptionSelect={vi.fn()} onGroupOptionSelect={vi.fn()} onOpenModal={vi.fn()} modifiers={modifiers} setModifiers={setModifiers} manualPrice={manualPrice} setManualPrice={setManualPrice} />
         }
         render(<Harness />)
-        fireEvent.click(screen.getByText('Price modifiers'))
+        fireEvent.click(screen.getByText('Price Modifiers'))
         fireEvent.change(screen.getByRole('combobox', { name: 'Economy' }), { target: { value: 'prosperous' } })
         expect(screen.getByText('120 GP')).toBeInTheDocument()
         expect(screen.getByText('60 GP')).toBeInTheDocument()

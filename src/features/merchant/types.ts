@@ -7,7 +7,6 @@ export interface MerchantGenerationSettings {
     players: number
     mundaneCount: number
     variance: number
-    modifiers: PricingModifiers
 }
 export interface MerchantInventoryEntry {
     catalogSelection?: { familyId: string; groupId?: string; baseId?: string }
@@ -28,7 +27,9 @@ export interface Merchant {
     cash: number
     coins?: CoinInventory
     showCash: boolean
+    showSellingPrices?: boolean
     inventory: MerchantInventoryEntry[]
+    modifiers: PricingModifiers
     generation: MerchantGenerationSettings
     updatedAt: string
 }
@@ -41,5 +42,6 @@ export interface MerchantPublicSnapshot {
     location: string
     photo: string
     cash?: number
-    inventory: { item?: Item; id: string; name: string; description: string; rarity: Rarity; type: string; quantity: number; price: number | null }[]
+    showSellingPrices?: boolean
+    inventory: { item?: Item; id: string; name: string; description: string; rarity: Rarity; type: string; quantity: number; price: number | null; sellPrice?: number | null }[]
 }

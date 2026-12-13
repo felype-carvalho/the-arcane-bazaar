@@ -10,6 +10,7 @@ import type { Item, PricingModifiers, VariantBaseOption } from '../../types'
 import { SourceChip } from '../item/SourceChip'
 import { CraftingTooltip } from './CraftingTooltip'
 import { COIN_UNITS, COIN_VALUE_GP } from '../../model/currency'
+import { AdjustmentBreakdown } from './AdjustmentBreakdown'
 import { PricingHelp } from './PricingHelp'
 
 interface PriceCalculatorProps {
@@ -102,26 +103,7 @@ export function PriceCalculator({ item, effectiveItem, pendingSelection, selecte
                             <small>{t("pricing.sellBase", { value: result.sellBasePercent })} {percent(result.sellTotalPercent)}</small>
                         </div>
                     </div>
-                    <div className="breakdown mt-3">
-                        <div className="breakdown-title">{t("pricing.breakdown")}</div>
-                        <div className="space-y-1.5 border-t border-border/70 px-3 py-2">
-                            <div className="grid grid-cols-[1fr_44px_44px] gap-1 font-display text-[10px] leading-4 uppercase tracking-[.08em] text-gold">
-                                <span>{t("pricing.adjustment")}</span><span className="text-right">{t("pricing.buyAbbreviation")}</span><span className="text-right">{t("pricing.sellAbbreviation")}</span>
-                            </div>
-                            {result.adjustments.map((adjustment, index) => (
-                                <div key={`${adjustment.group ? `${label(adjustment.group)} · ${label(adjustment.optionLabel ?? '')}` : adjustment.label}-${index}`} className="grid grid-cols-[1fr_44px_44px] gap-1 text-[11px] leading-4">
-                                    <span className="breakdown-label">{adjustment.group ? `${label(adjustment.group)} · ${label(adjustment.optionLabel ?? '')}` : adjustment.label}</span>
-                                    <Percentage value={adjustment.buyPercent} />
-                                    <Percentage value={adjustment.sellPercent} />
-                                </div>
-                            ))}
-                            <div className="breakdown-total grid grid-cols-[1fr_44px_44px] gap-1 pt-2 text-[11px] leading-4">
-                                <span>{t("pricing.total")}</span>
-                                <Percentage value={result.buyTotalPercent} />
-                                <Percentage value={result.sellTotalPercent} />
-                            </div>
-                        </div>
-                    </div>
+                    <div className="mt-3"><AdjustmentBreakdown result={result} /></div>
                 </div>
             ) : (
                 <div className="mt-5 rounded border border-amber-400/20 bg-amber-400/5 p-3 text-[11px] leading-5 text-amber-100/70">{t("pricing.positivePriceHint")}</div>
@@ -132,10 +114,4 @@ export function PriceCalculator({ item, effectiveItem, pendingSelection, selecte
 
         </section>
     )
-}
-
-function Percentage({ value }: { value: number }) {
-    const { percent } = useInterfaceTranslation()
-    const tone = value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral'
-    return <span className={`breakdown-percentage ${tone}`}>{percent(value)}</span>
 }

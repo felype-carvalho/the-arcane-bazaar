@@ -1,3 +1,6 @@
+import { AdjustmentBreakdown } from '@/features/catalog/components/pricing/AdjustmentBreakdown'
+import { PricingHelp } from '@/features/catalog/components/pricing/PricingHelp'
+import { pricingAdjustments } from '@/features/catalog/model/pricing'
 import { JoinShopTooltip } from './JoinShopTooltip'
 import { ALIGNMENTS, SPECIES, alignmentValue } from '../model/identity'
 import { ModalDialog } from '@/components/ui/ModalDialog'
@@ -35,6 +38,7 @@ const actionColors = {
     yellow: '[--button-border:#96762d] [--button-top:#69501c] [--button-bottom:#503b12] [--button-shadow:70_45_8]',
     blue: '[--button-border:#395f9a] [--button-top:#233e69] [--button-bottom:#1b2e50] [--button-shadow:8_25_60]',
     purple: '[--button-border:#754d9d] [--button-top:#4e2c70] [--button-bottom:#3c2058] [--button-shadow:40_12_65]',
+    orange: '[--button-border:#ef923a] [--button-top:#b65311] [--button-bottom:#883608] [--button-shadow:95_40_6]',
     red: '',
 }
 const panel = 'rounded-lg border border-gold/30 bg-panel p-4 md:p-6'
@@ -55,7 +59,7 @@ export function MerchantPage() {
     const [catalogOpen, setCatalogOpen] = useState(false)
     const [editOpen, setEditOpen] = useState(false)
     const [portraitOpen, setPortraitOpen] = useState(false)
-    const [cashSettingsOpen, setCashSettingsOpen] = useState(false)
+    const [settingsOpen, setSettingsOpen] = useState(false)
     const [notification, setNotification] = useState<MerchantNotification & { revision: number }>()
     const [customDraft, setCustomDraft] = useState<{ entry: MerchantInventoryEntry; editing: boolean }>()
     const [generatorOpen, setGeneratorOpen] = useState(false)
@@ -66,10 +70,13 @@ export function MerchantPage() {
     const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'saveError'>('saved')
     const session = useSyncExternalStore(subscribeSession, sessionState)
     const merchant = merchants.find((merchant) => merchant.id === selected) ?? merchants[0]
+    const commonAdjustments = merchant && pricingAdjustments('Common', merchant.modifiers)
+    const magicAdjustments = merchant && pricingAdjustments('Magic', merchant.modifiers)
+    const previewCash = preview && merchant ? stockCash(preview.entries, merchant.modifiers) : 0
     useEffect(() => {
         setEditOpen(false)
         setPortraitOpen(false)
-        setCashSettingsOpen(false)
+        setSettingsOpen(false)
         setNotification(undefined)
         setCatalogOpen(false)
         setCustomDraft(undefined)
@@ -138,8 +145,8 @@ export function MerchantPage() {
             </header>
             <div className="mb-5 flex flex-wrap items-center gap-3">
                 <p role="status" className="text-sm text-silver">{t(`merchant.${saveStatus}`)}</p>{saveStatus === 'saveError' && <button className="secondary-button" onClick={() => changeList(merchants)}>{t('merchant.retry')}</button>}{message && <p role="status" className="text-sm text-gold">{message}</p>}</div>
-            <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
-                <aside className={panel}>
+            <div className="grid items-start gap-5 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)]">
+                <aside className={`${panel} ${merchant ? 'lg:row-span-3 xl:row-span-2 xl:self-stretch' : ''}`}>
                     <input className="field w-full" aria-label={t('merchant.search')} placeholder={t('merchant.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
                     <ul className="mt-4 space-y-2">{merchants.filter((entry) => `${entry.name} ${entry.location}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((entry) => <li key={entry.id}>
                         <button className={`flex w-full items-center gap-3 rounded border p-3 text-left ${selected === entry.id ? 'border-gold/60 bg-gold/10 text-gold' : 'border-border text-muted'}`} aria-pressed={selected === entry.id} onClick={() => { setSelected(entry.id); setPreview(undefined) }}>
@@ -151,64 +158,88 @@ export function MerchantPage() {
                         </button>
                     </li>)}</ul>
                 </aside>
-                {!merchant ? <section className={`${panel} grid min-h-64 place-items-center text-muted`}>
+                {!merchant ? <section className={`${panel} grid min-h-64 place-items-center text-muted xl:col-span-2`}>
                     <p>{t('merchant.empty')}</p>
-                </section> : <div className="min-w-0 space-y-5">
-                    <section className={panel}>
+                </section> : <div className="contents">
+                    <section className={`${panel} min-w-0 xl:row-span-2 xl:self-stretch`}>
                         <h2 className="mb-4 flex items-center gap-2 font-display text-xl text-gold">
                             <BookUser size={19} className="shrink-0" aria-hidden="true" />{t('merchant.information')}
+                            <button className="icon-button shrink-0" aria-haspopup="dialog" aria-label={t('merchant.settings')} title={t('merchant.settings')} onClick={() => setSettingsOpen(true)}><Settings size={18} /></button>
                         </h2>
-                        <div className="flex flex-wrap gap-5">
-                            <button type="button" className="group relative h-28 w-28 shrink-0 cursor-pointer overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" aria-label={t('merchant.photo')} title={t('merchant.photo')} aria-haspopup="dialog" onClick={() => setPortraitOpen(true)}>
+                        <div className="flex items-start gap-3 sm:gap-5">
+                            <button type="button" className="group relative size-20 shrink-0 sm:size-28 cursor-pointer overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" aria-label={t('merchant.photo')} title={t('merchant.photo')} aria-haspopup="dialog" onClick={() => setPortraitOpen(true)}>
                                 <MerchantPortrait photo={merchant.photo} alt={t('merchant.photoAlt')} className="h-full w-full rounded-lg" />
                                 <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Pencil size={24} /></span>
                             </button>
-                            <div className="w-full min-w-0 space-y-3 sm:w-auto sm:min-w-48 sm:flex-1">
-                                <dl className="grid grid-cols-2 gap-3 break-words text-sm">
-                                    <div><dt className="text-gold">{t('merchant.name')}</dt><dd className="mt-1 text-cream">{merchant.name || t('merchant.unnamed')}</dd></div>
-                                    <div><dt className="text-gold">{t('merchant.location')}</dt><dd className="mt-1 text-cream">{merchant.location || '—'}</dd></div>
-                                    <div><dt className="text-gold">{t('merchant.alignment')}</dt><dd className="mt-1 text-cream">{ALIGNMENTS.some((value) => value === alignmentValue(merchant.alignment)) ? t(`merchant.alignment.${alignmentValue(merchant.alignment)}` as 'merchant.alignment.neutral') : merchant.alignment}</dd></div>
-                                    <div><dt className="text-gold">{t('merchant.species')}</dt><dd className="mt-1 text-cream">{SPECIES.some((value) => value === (merchant.species ?? merchant.race)) ? t(`merchant.species.${merchant.species ?? merchant.race}` as 'merchant.species.Elf') : (merchant.species ?? merchant.race) || '—'}</dd></div>
-                                </dl>
-                                <div className="flex flex-wrap gap-3">
-                                    <button className={`${actionButton} ${actionColors.purple}`} onClick={() => { setPreview(undefined); setGeneratorOpen(true) }}><Sparkles size={16} className="mr-2 inline" />{t('merchant.generateStock')}</button>
-                                    <button className={`${actionButton} ${actionColors.blue}`} onClick={() => { const copy = structuredClone(merchant); copy.id = crypto.randomUUID(); copy.inventory.forEach((entry) => entry.id = crypto.randomUUID()); changeList([...merchants, copy]); setSelected(copy.id) }}>
-                                        <Copy size={14} className="mr-2 inline" />{t('merchant.duplicate')}</button>
-                                    <button type="button" className={`${actionButton} ${actionColors.yellow}`} aria-label={t('merchant.edit')} title={t('merchant.edit')} aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
-                                        <Pencil size={16} aria-hidden="true" />
-                                    </button>
-                                    <button type="button" className={`${actionButton} ${actionColors.red}`} aria-label={t('merchant.delete')} title={t('merchant.delete')} onClick={() => { if (window.confirm(t('merchant.confirmDelete'))) { if (sessionMerchant() === merchant.id) stopSession(); changeList(merchants.filter((entry) => entry.id !== merchant.id)); setSelected(merchants.find((entry) => entry.id !== merchant.id)?.id ?? '') } }}>
-                                        <Trash2 size={16} aria-hidden="true" />
-                                    </button>
-                                </div>
+                            <dl className="grid min-w-0 flex-1 grid-cols-2 gap-3 break-words text-sm">
+                                <div><dt className="text-gold">{t('merchant.name')}</dt><dd className="mt-1 text-cream">{merchant.name || t('merchant.unnamed')}</dd></div>
+                                <div><dt className="text-gold">{t('merchant.location')}</dt><dd className="mt-1 text-cream">{merchant.location || '—'}</dd></div>
+                                <div><dt className="text-gold">{t('merchant.alignment')}</dt><dd className="mt-1 text-cream">{ALIGNMENTS.some((value) => value === alignmentValue(merchant.alignment)) ? t(`merchant.alignment.${alignmentValue(merchant.alignment)}` as 'merchant.alignment.neutral') : merchant.alignment}</dd></div>
+                                <div><dt className="text-gold">{t('merchant.species')}</dt><dd className="mt-1 text-cream">{SPECIES.some((value) => value === (merchant.species ?? merchant.race)) ? t(`merchant.species.${merchant.species ?? merchant.race}` as 'merchant.species.Elf') : (merchant.species ?? merchant.race) || '—'}</dd></div>
+                            </dl>
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <button className={`${actionButton} ${actionColors.purple}`} onClick={() => { setPreview(undefined); setGeneratorOpen(true) }}><Sparkles size={16} className="mr-2 inline" />{t('merchant.generateStock')}</button>
+                            <button className={`${actionButton} ${actionColors.blue}`} onClick={() => { const copy = structuredClone(merchant); copy.id = crypto.randomUUID(); copy.inventory.forEach((entry) => entry.id = crypto.randomUUID()); changeList([...merchants, copy]); setSelected(copy.id) }}>
+                                <Copy size={14} className="mr-2 inline" />{t('merchant.duplicate')}</button>
+                            <button type="button" className={`${actionButton} ${actionColors.yellow}`} aria-label={t('merchant.edit')} title={t('merchant.edit')} aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
+                                <Pencil size={16} aria-hidden="true" />
+                            </button>
+                            <button type="button" className={`${actionButton} ${actionColors.red}`} aria-label={t('merchant.delete')} title={t('merchant.delete')} onClick={() => { if (window.confirm(t('merchant.confirmDelete'))) { if (sessionMerchant() === merchant.id) stopSession(); changeList(merchants.filter((entry) => entry.id !== merchant.id)); setSelected(merchants.find((entry) => entry.id !== merchant.id)?.id ?? '') } }}>
+                                <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                        </div>
+                        <section className="mt-4" aria-labelledby="merchant-market-modifiers">
+                            <div className="mb-2 flex items-center gap-1">
+                                <h3 id="merchant-market-modifiers" className="font-display text-sm text-gold">{t('merchant.marketModifiers')}</h3>
+                                <PricingHelp />
                             </div>
-                        </div>
+                            {commonAdjustments && magicAdjustments && (
+                                <AdjustmentBreakdown result={{ ...commonAdjustments, adjustments: magicAdjustments.adjustments }} magicTotals={magicAdjustments} />
+                            )}
+                        </section>
                     </section>
-                    {generatorOpen && <ModalDialog title={t('merchant.generator')} titleId="merchant-generator-title" eyebrow={t('merchant.title')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => { setGeneratorOpen(false); setPreview(undefined) }}>
-                    <section className={panel}>
+                    {generatorOpen && !preview && <ModalDialog title={t('merchant.generator')} titleId="merchant-generator-title" eyebrow={t('merchant.title')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => { setGeneratorOpen(false); setPreview(undefined) }}>
+                        <section className={panel}>
+                            <h3 className="font-display text-lg text-gold">{t('merchant.generationFilters')}</h3>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                <label className="text-sm text-muted">{t('merchant.shop')}<select className="field mt-1 w-full" value={merchant.generation.shopType} onChange={(event) => { setPreview(undefined); change({ generation: { ...merchant.generation, shopType: event.target.value } }) }}>{Object.keys(SHOP_CATEGORIES).map((key) => <option key={key} value={key}>{t(`merchant.shop.${key}` as 'merchant.shop.general')}</option>)}</select>
+                                </label>{(['level', 'players', 'mundaneCount', 'variance'] as const).map((key) => <label key={key} className="text-sm text-muted">{t(key === 'mundaneCount' ? 'merchant.mundane' : `merchant.${key}`)}<input className="field mt-1 w-full" type="number" min={key === 'mundaneCount' || key === 'variance' ? 0 : 1} max={key === 'level' ? 20 : key === 'variance' ? 100 : undefined} step={key === 'variance' ? 'any' : 1} value={merchant.generation[key]} onChange={(event) => { const number = Number(event.target.value); if (numeric(event.target.value, key === 'mundaneCount' || key === 'variance' ? 0 : 1, key === 'level' ? 20 : key === 'variance' ? 100 : Number.MAX_SAFE_INTEGER) && (key === 'variance' || Number.isSafeInteger(number))) { setPreview(undefined); change({ generation: { ...merchant.generation, [key]: number } }) } }} />
+                                </label>)}</div>
 
-                        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            <label className="text-sm text-muted">{t('merchant.shop')}<select className="field mt-1 w-full" value={merchant.generation.shopType} onChange={(event) => { setPreview(undefined); change({ generation: { ...merchant.generation, shopType: event.target.value } }) }}>{Object.keys(SHOP_CATEGORIES).map((key) => <option key={key} value={key}>{t(`merchant.shop.${key}` as 'merchant.shop.general')}</option>)}</select>
-                            </label>{(['level', 'players', 'mundaneCount', 'variance'] as const).map((key) => <label key={key} className="text-sm text-muted">{t(key === 'mundaneCount' ? 'merchant.mundane' : `merchant.${key}`)}<input className="field mt-1 w-full" type="number" min={key === 'mundaneCount' || key === 'variance' ? 0 : 1} max={key === 'level' ? 20 : key === 'variance' ? 100 : undefined} step={key === 'variance' ? 'any' : 1} value={merchant.generation[key]} onChange={(event) => { const number = Number(event.target.value); if (numeric(event.target.value, key === 'mundaneCount' || key === 'variance' ? 0 : 1, key === 'level' ? 20 : key === 'variance' ? 100 : Number.MAX_SAFE_INTEGER) && (key === 'variance' || Number.isSafeInteger(number))) { setPreview(undefined); change({ generation: { ...merchant.generation, [key]: number } }) } }} />
-                            </label>)}</div>
-                        <PricingModifierFields modifiers={merchant.generation.modifiers} setModifiers={(update) => change({ generation: { ...merchant.generation, modifiers: typeof update === 'function' ? update(merchant.generation.modifiers) : update } })} />
-                        <button disabled={catalogStatus !== 'ready'} className={`${actionButton} ${actionColors.yellow}`} onClick={() => setPreview(generateInventory(available, merchant.generation))}>{t('merchant.preview')}</button>
-                    </section>
-                    {catalogStatus === 'error' && <p role="alert">{t('merchant.loadError')} <button className="secondary-button" onClick={() => setCatalogAttempt((value) => value + 1)}>{t('merchant.retry')}</button>
-                    </p>}
-                    {preview && <section className={panel}>
-                        <h2 className="font-display text-xl text-gold">{t('merchant.previewTitle')}</h2>
-                        <p className="my-3 text-sm text-muted">{t('merchant.previewHint')}</p>
-                        <p className="text-sm">{preview.entries.reduce((sum, entry) => sum + entry.quantity, 0)} {t('merchant.quantity')} {String.fromCharCode(183)} {t('merchant.cash')}: <CurrencyDisplay valueGp={stockCash(preview.entries, merchant.generation.modifiers)} />
-                        </p>{preview.shortages.length > 0 && <p role="status" className="my-3 text-amber-200">{t('merchant.shortages')}: {preview.shortages.map((shortage) => { const [rarity, quantity] = shortage.split(': '); return `${label(rarity)}: ${quantity}` }).join(', ')}</p>}{preview.entries.some((entry) => entryPrice(entry, merchant.generation.modifiers) === null) && <p>{t('merchant.unknownCash')}</p>}<div className="my-4 flex gap-3">
-                            <button className="primary-button" onClick={() => { change({ inventory: preview.entries, cash: stockCash(preview.entries, merchant.generation.modifiers), coins: coinsFromGp(stockCash(preview.entries, merchant.generation.modifiers)) }); setPreview(undefined); setGeneratorOpen(false) }}>{t('merchant.apply')}</button>
-                            <button className={`${actionButton} ${actionColors.red}`} onClick={() => { setPreview(undefined); setGeneratorOpen(false) }}>{t('merchant.cancel')}</button>
-                        </div>
-                        <Inventory snapshot={publicSnapshot({ ...merchant, inventory: preview.entries }, language)} />
-                    </section>}
-                    {!preview && <button className={`${actionButton} ${actionColors.red}`} onClick={() => setGeneratorOpen(false)}>{t('merchant.cancel')}</button>}
+                            <div className="mt-5 flex flex-wrap gap-3">
+                                <button disabled={catalogStatus !== 'ready'} className={`${actionButton} ${actionColors.yellow}`} onClick={() => setPreview(generateInventory(available, merchant.generation))}>{t('merchant.preview')}</button>
+                                <button className={`${actionButton} ${actionColors.red}`} onClick={() => setGeneratorOpen(false)}>{t('merchant.cancel')}</button>
+                            </div>
+                        </section>
+                        {catalogStatus === 'error' && <p role="alert">{t('merchant.loadError')} <button className="secondary-button" onClick={() => setCatalogAttempt((value) => value + 1)}>{t('merchant.retry')}</button>
+                        </p>}
                     </ModalDialog>}
-                    <section className={panel}>
+                    {preview && <ModalDialog title={t('merchant.previewTitle')} titleId="merchant-preview-title" eyebrow={t('merchant.generator')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => setPreview(undefined)} bodyClassName="flex min-h-0 flex-col">
+                        <div className="min-h-0 overflow-y-auto px-6 pb-4">
+                            <p className="my-3 text-sm text-muted">{t('merchant.previewHint')}</p>
+                            <p className="text-sm">
+                                {preview.entries.reduce((sum, entry) => sum + entry.quantity, 0)} {t('merchant.quantity')} · {t('merchant.cash')}: <CurrencyDisplay valueGp={previewCash} />
+                            </p>
+                            {preview.shortages.length > 0 && <p role="status" className="my-3 text-amber-200">
+                                {t('merchant.shortages')}: {preview.shortages.map((shortage) => {
+                                    const [rarity, quantity] = shortage.split(': ')
+                                    return `${label(rarity)}: ${quantity}`
+                                }).join(', ')}
+                            </p>}
+                            {preview.entries.some((entry) => entryPrice(entry, merchant.modifiers) === null) && <p>{t('merchant.unknownCash')}</p>}
+                            <Inventory snapshot={publicSnapshot({ ...merchant, inventory: preview.entries, showSellingPrices: true }, language)} />
+                        </div>
+                        <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-border p-4">
+                            <button className={`${actionButton} ${actionColors.orange}`} onClick={() => {
+                                change({ inventory: preview.entries, cash: previewCash, coins: coinsFromGp(previewCash) })
+                                setPreview(undefined)
+                                setGeneratorOpen(false)
+                            }}>{t('merchant.apply')}</button>
+                            <button className={`${actionButton} ${actionColors.red}`} onClick={() => setPreview(undefined)}>{t('merchant.cancel')}</button>
+                        </footer>
+                    </ModalDialog>}
+                    <section className={`${panel} min-w-0 xl:self-stretch`}>
                         <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-gold">
                             <Share2 size={19} />{t('merchant.share')}</h2>
                         <p className="mb-4 text-sm text-muted">{t('merchant.sessionHint')}</p>{session.code && sessionMerchant() === merchant.id ? <div className="space-y-3">
@@ -222,14 +253,14 @@ export function MerchantPage() {
                                 <button className={`${actionButton} ${actionColors.red}`} onClick={stopSession}>{t('merchant.stop')}</button>
                             </div>
                         </div> : <button disabled={dirty || saveStatus !== 'saved'} className={`${actionButton} ${actionColors.purple}`} onClick={() => { void startSession(merchant.id, publicSnapshot(merchant, language)).catch(() => setMessage(t('merchant.offline'))) }}>{t('merchant.share')}</button>}</section>
-                    <section className={panel}>
+                    <section className={`${panel} min-w-0 xl:self-stretch`}>
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="flex items-center gap-2 font-display text-xl text-gold">
                                 <HandCoins size={19} className="shrink-0" aria-hidden="true" />{t('merchant.cash')}
                             </h2>
-                            <button className="icon-button ml-auto shrink-0" aria-label={t('merchant.cashSettings')} title={t('merchant.cashSettings')} onClick={() => setCashSettingsOpen(true)}><Settings size={18} /></button>
+
                         </div>
-                        <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
+                        <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5 xl:grid-cols-3">
                             {COIN_UNITS.map((unit) => {
                                 const coins = merchant.coins ?? coinsFromGp(merchant.cash)
                                 return <label key={unit} className="flex min-w-0 items-center gap-2">
@@ -245,7 +276,7 @@ export function MerchantPage() {
                             })}
                         </div>
                     </section>
-                    <section className={panel}>
+                    <section className={`${panel} min-w-0 lg:col-span-full`}>
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                             <h2 className="flex items-center gap-2 font-display text-xl text-gold">
                                 <Store size={19} className="shrink-0" aria-hidden="true" />{t('merchant.inventory')}
@@ -257,6 +288,7 @@ export function MerchantPage() {
                         </div>
                         {catalogStatus === 'error' && <p role="alert">{t('merchant.loadError')} <button className="secondary-button" onClick={() => setCatalogAttempt((value) => value + 1)}>{t('merchant.retry')}</button></p>}
                         <Inventory key={merchant.id} snapshot={publicSnapshot(merchant, language)} editor={{
+                            modifiers: merchant.modifiers,
                             entries: merchant.inventory,
                             onChange: changeEntry,
                             onEdit: (entry) => setCustomDraft({ entry: structuredClone(entry), editing: true }),
@@ -271,8 +303,16 @@ export function MerchantPage() {
                 </div>}</div>
             {merchant && editOpen && <MerchantEditModal key={merchant.id} merchant={merchant} onClose={() => setEditOpen(false)} onSave={(draft) => { change(draft); setEditOpen(false) }} />}
             {merchant && portraitOpen && <PortraitModal key={merchant.id} hasPortrait={Boolean(merchant.photo)} onClose={() => setPortraitOpen(false)} onSave={(photo) => { change({ photo }); setPortraitOpen(false) }} />}
-            {merchant && cashSettingsOpen && <ModalDialog title={t('merchant.cashSettings')} titleId="merchant-cash-settings-title" eyebrow={t('merchant.cash')} icon={<Settings size={20} />} onClose={() => setCashSettingsOpen(false)}>
-                <label className="flex items-center gap-2 text-sm text-gold"><input type="checkbox" checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />{t('merchant.showCash')}</label>
+            {merchant && settingsOpen && <ModalDialog title={t('merchant.settings')} titleId="merchant-settings-title" eyebrow={t('merchant.information')} icon={<Settings size={20} />} onClose={() => setSettingsOpen(false)}>
+                <PricingModifierFields modifiers={merchant.modifiers} setModifiers={(update) => change({ modifiers: typeof update === 'function' ? update(merchant.modifiers) : update })} />
+                <label className="mt-4 flex items-center gap-2 text-sm text-gold">
+                    <input type="checkbox" checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />
+                    {t('merchant.showCash')}
+                </label>
+                <label className="mt-3 flex items-center gap-2 text-sm text-gold">
+                    <input type="checkbox" checked={merchant.showSellingPrices ?? false} onChange={(event) => change({ showSellingPrices: event.target.checked })} />
+                    {t('merchant.showSellingPrices')}
+                </label>
             </ModalDialog>}
             <Notification
                 text={notification?.type === 'itemAdded' ? <Trans

@@ -9,7 +9,7 @@ describe('merchant inventory table', () => {
         const user = userEvent.setup()
         const merchant = createMerchant()
         merchant.inventory = [createEntry(customItem('Alpha')), { ...createEntry(customItem('Beta')), quantity: 3 }]
-        const editor = { entries: merchant.inventory, onChange: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() }
+        const editor = { modifiers: merchant.modifiers, entries: merchant.inventory, onChange: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() }
         const view = render(<Inventory snapshot={publicSnapshot(merchant, 'en-US')} editor={editor} />)
         expect(screen.getAllByRole('button', { name: 'Edit item' })).toHaveLength(2)
         await user.click(screen.getAllByRole('button', { name: 'Edit item' })[0])
@@ -56,12 +56,12 @@ describe('merchant inventory table', () => {
         const merchant = createMerchant()
         const entry = { ...createEntry({ ...customItem('Lantern'), source: 'XPHB' }), manualPrice: 0 }
         merchant.inventory = [entry]
-        const editor = { entries: merchant.inventory, onChange: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() }
+        const editor = { modifiers: merchant.modifiers, entries: merchant.inventory, onChange: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() }
         const snapshot = publicSnapshot(merchant, 'en-US')
         const view = render(<Inventory snapshot={snapshot} editor={editor} />)
 
         expect(within(screen.getByRole('table')).queryByText("PHB'24")).not.toBeInTheDocument()
-        const price = screen.getByRole('spinbutton', { name: 'Final price (GP)' })
+        const price = screen.getByRole('spinbutton', { name: 'Base price' })
         const restore = screen.getByRole('button', { name: 'Restore automatic price' })
         expect(price).toHaveValue(0)
         restore.focus()

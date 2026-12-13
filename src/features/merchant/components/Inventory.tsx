@@ -1,5 +1,5 @@
-import type { Item } from '@/features/catalog/types'
-import { customItem } from '../model/merchant'
+import type { Item, PricingModifiers } from '@/features/catalog/types'
+import { customItem, entryPricing } from '../model/merchant'
 import { ItemModal } from '@/features/catalog/components/item/ItemModal'
 import { Pagination } from '@/features/catalog/components/listing/Pagination'
 import { useState } from 'react'
@@ -18,6 +18,7 @@ import { emptyInventoryFilters, InventoryFilters } from './InventoryFilters'
 interface InventoryProps {
     snapshot: MerchantPublicSnapshot
     editor?: {
+        modifiers: PricingModifiers
         entries: MerchantInventoryEntry[]
         onChange: (id: string, patch: Partial<MerchantInventoryEntry>) => void
         onEdit: (entry: MerchantInventoryEntry) => void
@@ -27,6 +28,7 @@ interface InventoryProps {
 
 export function Inventory({ snapshot, editor }: InventoryProps) {
     const { t, label, language } = useInterfaceTranslation()
+    const showBothPrices = Boolean(editor || snapshot.showSellingPrices)
     const [filters, setFilters] = useState(emptyInventoryFilters)
     const [sort, setSort] = useState('name')
     const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
@@ -39,7 +41,7 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
     })
     const matching = new Set(filterAndSortItems(items, filters, 'name', 'asc', language).map((item) => item.id))
     const entries = snapshot.inventory.filter((entry) => matching.has(entry.id)).sort((a, b) => {
-        const value = (entry: typeof a): string | number | null => sort === 'name' ? entry.name : sort === 'type' ? label(entry.type) : sort === 'category' ? label(entry.item?.category ?? '') : sort === 'rarity' ? RARITIES.indexOf(entry.rarity) : sort === 'quantity' ? entry.quantity : sort === 'manualPrice' ? editor?.entries.find((source) => source.id === entry.id)?.manualPrice ?? null : entry.price
+        const value = (entry: typeof a): string | number | null => sort === 'name' ? entry.name : sort === 'type' ? label(entry.type) : sort === 'category' ? label(entry.item?.category ?? '') : sort === 'rarity' ? RARITIES.indexOf(entry.rarity) : sort === 'quantity' ? entry.quantity : sort === 'manualPrice' ? editor?.entries.find((source) => source.id === entry.id)?.manualPrice ?? entry.item?.basePriceGp ?? null : entry.price
         const left = value(a), right = value(b)
         if (left === null || right === null) return left === right ? a.name.localeCompare(b.name, language) : left === null ? 1 : -1
         const result = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right), language)
@@ -62,12 +64,14 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
                     {header('category', t('filters.category'))}
                     {header('rarity', t('merchant.rarity'))}
                     {header('quantity', t('merchant.quantity'))}
-                    {editor && header('manualPrice', t('merchant.price'))}
-                    {header('price', t(editor ? 'merchant.calculatedPrice' : 'merchant.price'))}
+                    {editor && header('manualPrice', t('merchant.basePrice'))}
+                    {header('price', t(showBothPrices ? 'merchant.calculatedPrice' : 'merchant.price'))}
                     <th scope="col"><span className="table-heading">{t('merchant.actions')}</span></th>
                 </tr></thead>
                 <tbody>{entries.slice((safePage - 1) * pageSize, safePage * pageSize).map((entry) => {
                     const source = editable.get(entry.id)
+                    const pricing = source && editor ? entryPricing(source, editor.modifiers) : null
+                    const sellPrice = pricing?.sellPrice ?? (snapshot.showSellingPrices ? entry.sellPrice : null)
                     return <tr key={entry.id} className="catalog-row align-middle">
                         <td className="min-w-32 max-w-md p-3">
                             {entry.item ? <button className="text-left font-display text-[13px] font-semibold text-cream" onClick={() => setDetail(entry.item)}>{entry.name}</button> : <span className="font-semibold">{entry.name}</span>}
@@ -82,7 +86,7 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
                         }} /> : entry.quantity}</td>
                         {editor && source && <td className="p-3">
                             <div className="relative w-28">
-                                <input aria-label={t('merchant.price')} className={`field w-full ${source.manualPrice === null ? '' : 'pr-9!'}`} placeholder={t('merchant.automatic')} type="number" min={0} step="any" value={source.manualPrice ?? ''} onChange={(event) => {
+                                <input aria-label={t('merchant.basePrice')} className={`field w-full ${source.manualPrice === null ? '' : 'pr-9!'}`} placeholder={source.item.basePriceGp?.toString() ?? t('merchant.automatic')} type="number" min={0} step="any" value={source.manualPrice ?? ''} onChange={(event) => {
                                     const value = event.target.value
                                     if (value === '' || Number.isFinite(Number(value)) && Number(value) >= 0) editor.onChange(entry.id, { manualPrice: value === '' ? null : Number(value) })
                                 }} />
@@ -94,7 +98,18 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
                                 </Tooltip>}
                             </div>
                         </td>}
-                        <td className="p-3 font-display text-xs font-semibold text-gold-bright">{entry.price === null ? t('merchant.undefined') : <CurrencyDisplay valueGp={entry.price} />}</td>
+                        <td className="p-3 font-display text-xs font-semibold text-gold-bright">{showBothPrices && entry.price !== null && sellPrice != null ? (
+                            <div className="grid gap-1">
+                                <span title={t('pricing.buy')}>
+                                    <span className="text-green-400">{t('pricing.buyAbbreviation')}</span>{' '}
+                                    <CurrencyDisplay valueGp={entry.price} />
+                                </span>
+                                <span title={t('pricing.sell')}>
+                                    <span className="text-red-400">{t('pricing.sellAbbreviation')}</span>{' '}
+                                    <CurrencyDisplay valueGp={sellPrice} />
+                                </span>
+                            </div>
+                        ) : entry.price === null ? t('merchant.undefined') : <CurrencyDisplay valueGp={entry.price} />}</td>
                         <td className="p-3"><div className="flex gap-2">
                             {entry.item && <button aria-label={t('merchant.details')} title={t('merchant.details')} className={`${merchantAction} ${merchantColors.blue} p-2!`} onClick={() => setDetail(entry.item)}><Eye size={16} /></button>}
                             {editor && source && <>

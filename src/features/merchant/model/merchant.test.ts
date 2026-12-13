@@ -1,6 +1,6 @@
 import { coinsFromGp, coinsToGp } from '@/features/catalog/model/currency'
 import { describe, it, expect } from 'vitest'
-import { createMerchant, createEntry, customItem, entryPrice, generateInventory, MAGIC_RARITIES, MAGIC_STOCK, publicSnapshot, stockCash, isMerchantList } from './merchant'
+import { createMerchant, createEntry, customItem, entryPrice, generateInventory, MAGIC_RARITIES, MAGIC_STOCK, publicSnapshot, stockCash, isMerchantList, migrateMerchantList } from './merchant'
 import { validSnapshot } from '../api/session'
 import { parseSettingsBackup, serializeSettingsBackup } from '@/features/settings/model/settings-backup'
 import { createDefaultProfileState } from '@/features/settings/model/defaults'
@@ -81,14 +81,36 @@ describe('merchant prices, backups and public data', () => {
     it('uses the player purchase price and preserves a zero manual price', () => {
         const merchant = createMerchant()
         const entry = createEntry(candidates()[0])
-        expect(entryPrice(entry, merchant.generation.modifiers)).toBe(100)
-        merchant.generation.modifiers.market = 'competitive'
-        expect(entryPrice(entry, merchant.generation.modifiers)).toBe(80)
+        expect(entryPrice(entry, merchant.modifiers)).toBe(100)
+        merchant.modifiers.market = 'competitive'
+        expect(entryPrice(entry, merchant.modifiers)).toBe(80)
+        entry.manualPrice = 50
+        expect(entryPrice(entry, merchant.modifiers)).toBe(40)
         entry.manualPrice = 0
-        expect(entryPrice(entry, merchant.generation.modifiers)).toBe(0)
+        expect(entryPrice(entry, merchant.modifiers)).toBe(0)
         entry.manualPrice = null; entry.quantity = 5
-        expect(stockCash([entry], merchant.generation.modifiers)).toBe(40)
+        expect(stockCash([entry], merchant.modifiers)).toBe(40)
     })
+    it('migrates each merchant’s saved generator modifiers', () => {
+        const { modifiers, generation, ...merchant } = createMerchant()
+        modifiers.market = 'competitive'
+        const migrated = migrateMerchantList([{ ...merchant, generation: { ...generation, modifiers } }])
+        expect(isMerchantList(migrated)).toBe(true)
+        expect(migrated).toEqual([{ ...merchant, generation, modifiers }])
+    })
+
+    it('includes the price paid by the merchant only when enabled', () => {
+        const merchant = createMerchant()
+        merchant.inventory = [createEntry(candidates()[0])]
+        expect(publicSnapshot(merchant, 'en-US').inventory[0]).not.toHaveProperty('sellPrice')
+        merchant.showSellingPrices = true
+        const snapshot = publicSnapshot(merchant, 'en-US')
+        expect(snapshot.showSellingPrices).toBe(true)
+        expect(snapshot.inventory[0]).toMatchObject({ price: 100, sellPrice: 50 })
+        expect(validSnapshot(snapshot)).toBe(true)
+        expect(validSnapshot({ ...snapshot, inventory: [{ ...snapshot.inventory[0], sellPrice: -1 }] })).toBe(false)
+    })
+
     it('omits private settings and cash unless explicitly enabled', () => {
         const merchant = createMerchant()
         merchant.cash = 123

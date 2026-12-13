@@ -1,4 +1,4 @@
-import { isMerchantList } from '@/features/merchant/model/merchant'
+import { isMerchantList, migrateMerchantList } from '@/features/merchant/model/merchant'
 import i18n from '@/app/i18n'
 import { defaultMeasurements, isMeasurementPreferences } from '@/features/measurements/model/preferences'
 import { createDefaultCatalogPreferences, createDefaultProfileState, createDefaultSettings, DEFAULT_PROFILE_ID } from '../model/defaults'
@@ -65,7 +65,8 @@ function normalizeProfileState(value: unknown): ProfileState {
     for (const candidate of stored.profiles) {
         if (!candidate || typeof candidate.id !== 'string' || typeof candidate.name !== 'string' || !candidate.id || ids.has(candidate.id)) continue
         ids.add(candidate.id)
-        profiles.push({ id: candidate.id, name: candidate.id === DEFAULT_PROFILE_ID ? 'Default' : candidate.name.trim(), settings: normalizeSettings(candidate.settings), catalog: normalizeCatalog(candidate.catalog), ...(isMerchantList(candidate.merchants) ? { merchants: candidate.merchants } : {}) })
+        const merchants = migrateMerchantList(candidate.merchants)
+        profiles.push({ id: candidate.id, name: candidate.id === DEFAULT_PROFILE_ID ? 'Default' : candidate.name.trim(), settings: normalizeSettings(candidate.settings), catalog: normalizeCatalog(candidate.catalog), ...(isMerchantList(merchants) ? { merchants } : {}) })
     }
     if (!ids.has(DEFAULT_PROFILE_ID)) profiles.unshift(createDefaultProfileState().profiles[0])
     return { profiles, activeProfileId: profiles.some((profile) => profile.id === stored.activeProfileId) ? stored.activeProfileId : DEFAULT_PROFILE_ID }

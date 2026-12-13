@@ -78,29 +78,7 @@ export function calculatePricing(item: Item, modifiers: PricingModifiers, custom
     const basePrice = customBasePrice ?? item.basePriceGp
     if (basePrice == null || !Number.isFinite(basePrice) || basePrice <= 0) return null
 
-    const economy = findModifier(ECONOMY_OPTIONS, modifiers.economy)
-    const market = findModifier(MARKET_OPTIONS, modifiers.market)
-    const reputation = findModifier(REPUTATION_OPTIONS, modifiers.reputation)
-    const negotiation = findModifier(NEGOTIATION_OPTIONS, modifiers.negotiation)
-    const adjustments: PricingAdjustment[] = [
-        { group: "Economy", optionId: economy.value, optionLabel: economy.label, label: `Economy · ${economy.label}`, buyPercent: economy.buyPercent, sellPercent: economy.sellPercent },
-        { group: "Market", optionId: market.value, optionLabel: market.label, label: `Market · ${market.label}`, buyPercent: market.buyPercent, sellPercent: market.sellPercent },
-        { group: "Party Reputation", optionId: reputation.value, optionLabel: reputation.label, label: `Party Reputation · ${reputation.label}`, buyPercent: reputation.buyPercent, sellPercent: reputation.sellPercent },
-        { group: "NPC Negotiation", optionId: negotiation.value, optionLabel: negotiation.label, label: `NPC Negotiation · ${negotiation.label}`, buyPercent: negotiation.buyPercent, sellPercent: negotiation.sellPercent },
-    ]
-
-    if (item.type === 'Magic') {
-        const magicFrequency = findModifier(MAGIC_FREQUENCY_OPTIONS, modifiers.magicFrequency)
-        adjustments.push({ group: "Magic Frequency", optionId: magicFrequency.value, optionLabel: magicFrequency.label, label: `Magic Frequency · ${magicFrequency.label}`, buyPercent: magicFrequency.buyPercent, sellPercent: magicFrequency.sellPercent })
-    }
-
-    modifiers.custom.forEach((modifier) => {
-        const percent = Number.isFinite(modifier.percent) ? modifier.percent : 0
-        adjustments.push({ label: modifier.name || 'Custom modifier', buyPercent: percent, sellPercent: percent })
-    })
-
-    const buyTotalPercent = clamp(adjustments.reduce((sum, value) => sum + value.buyPercent, 0))
-    const sellTotalPercent = clamp(adjustments.reduce((sum, value) => sum + value.sellPercent, 0))
+    const { adjustments, buyTotalPercent, sellTotalPercent } = pricingAdjustments(item.type, modifiers)
     const sellBasePercent = item.categories.some((category) => category === 'Trade Good' || category === 'Gem') ? 100 : 50
 
     return {
@@ -112,6 +90,33 @@ export function calculatePricing(item: Item, modifiers: PricingModifiers, custom
         sellPrice: CurrencyConverter.normalizeGp(basePrice * sellBasePercent / 100 * (1 + sellTotalPercent / 100)),
         adjustments,
     }
+}
+
+export function pricingAdjustments(type: Item['type'], modifiers: PricingModifiers) {
+    const economy = findModifier(ECONOMY_OPTIONS, modifiers.economy)
+    const market = findModifier(MARKET_OPTIONS, modifiers.market)
+    const reputation = findModifier(REPUTATION_OPTIONS, modifiers.reputation)
+    const negotiation = findModifier(NEGOTIATION_OPTIONS, modifiers.negotiation)
+    const adjustments: PricingAdjustment[] = [
+        { group: "Economy", optionId: economy.value, optionLabel: economy.label, label: `Economy · ${economy.label}`, buyPercent: economy.buyPercent, sellPercent: economy.sellPercent },
+        { group: "Market", optionId: market.value, optionLabel: market.label, label: `Market · ${market.label}`, buyPercent: market.buyPercent, sellPercent: market.sellPercent },
+        { group: "Party Reputation", optionId: reputation.value, optionLabel: reputation.label, label: `Party Reputation · ${reputation.label}`, buyPercent: reputation.buyPercent, sellPercent: reputation.sellPercent },
+        { group: "NPC Negotiation", optionId: negotiation.value, optionLabel: negotiation.label, label: `NPC Negotiation · ${negotiation.label}`, buyPercent: negotiation.buyPercent, sellPercent: negotiation.sellPercent },
+    ]
+
+    if (type === 'Magic') {
+        const magicFrequency = findModifier(MAGIC_FREQUENCY_OPTIONS, modifiers.magicFrequency)
+        adjustments.push({ group: "Magic Frequency", optionId: magicFrequency.value, optionLabel: magicFrequency.label, label: `Magic Frequency · ${magicFrequency.label}`, buyPercent: magicFrequency.buyPercent, sellPercent: magicFrequency.sellPercent })
+    }
+
+    modifiers.custom.forEach((modifier) => {
+        const percent = Number.isFinite(modifier.percent) ? modifier.percent : 0
+        adjustments.push({ label: modifier.name || 'Custom modifier', buyPercent: percent, sellPercent: percent })
+    })
+
+    const buyTotalPercent = clamp(adjustments.reduce((sum, value) => sum + value.buyPercent, 0))
+    const sellTotalPercent = clamp(adjustments.reduce((sum, value) => sum + value.sellPercent, 0))
+    return { adjustments, buyTotalPercent, sellTotalPercent }
 }
 
 export { signedLabel }

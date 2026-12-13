@@ -18,7 +18,7 @@ export function PricingModifierFields({ modifiers, setModifiers, showMagic = tru
 
     return (
         <details className="breakdown group mt-3">
-            <summary>{t("pricing.modifiers")} <ChevronDown size={13} /></summary>
+            <summary className="font-bold text-white!">{t("pricing.modifiers")} <ChevronDown size={13} /></summary>
             <div className="border-t border-border/70 px-3 py-3">
                 <div className="grid grid-cols-1 gap-3">
                     <SelectField label={t("pricing.economy")} value={modifiers.economy} onChange={(economy) => setModifiers((current) => ({ ...current, economy }))} options={ECONOMY_OPTIONS} />
@@ -29,10 +29,10 @@ export function PricingModifierFields({ modifiers, setModifiers, showMagic = tru
                 </div>
 
                 <div className="mt-4 border-t border-border/70 pt-4">
-                    <p className="field-label">{t("pricing.customModifier")}</p>
+                    <p className="field-label text-white!">{t("pricing.customModifier")}</p>
                     <div className="mt-1.5 grid grid-cols-[1fr_80px_36px] gap-2">
-                        <input aria-label={t("pricing.modifierName")} className="field min-w-0" value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder={t("pricing.modifierNamePlaceholder")} />
-                        <input aria-label={t("pricing.modifierPercent")} className="field min-w-0" type="number" value={customPercent} onChange={(event) => setCustomPercent(event.target.value)} placeholder="%" onKeyDown={(event) => { if (event.key === 'Enter') addModifier() }} />
+                        <input aria-label={t("pricing.modifierName")} className="field min-w-0 placeholder:text-white!" value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder={t("pricing.modifierNamePlaceholder")} />
+                        <input aria-label={t("pricing.modifierPercent")} className="field min-w-0 placeholder:text-white!" type="number" value={customPercent} onChange={(event) => setCustomPercent(event.target.value)} placeholder="%" onKeyDown={(event) => { if (event.key === 'Enter') addModifier() }} />
                         <button className="icon-button border border-gold/30 text-gold" onClick={addModifier} aria-label={t("pricing.addModifier")}><Plus size={16} /></button>
                     </div>
                     {modifiers.custom.length > 0 && (
@@ -55,7 +55,7 @@ function SelectField<T extends string>({ label, value, onChange, options }: { la
     const { t, label: translateLabel, percent } = useInterfaceTranslation()
     return (
         <label className="block min-w-0">
-            <span className="field-label">{label}</span>
+            <span className="field-label text-white!">{label}</span>
             <select className="field mt-1.5 w-full" value={value} onChange={(event) => onChange(event.target.value as T)}>
                 {options.map((option) => <option key={option.value} value={option.value}>{translateLabel(option.label)} · {option.isBase ? `${t("pricing.baseOption")} (` : ''}{t("pricing.buyAbbreviation")} {percent(option.buyPercent)} | {t("pricing.sellAbbreviation")} {percent(option.sellPercent)}{option.isBase ? ')' : ''}</option>)}
             </select>

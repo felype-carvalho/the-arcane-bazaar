@@ -1,4 +1,4 @@
-import { isMerchantList } from '@/features/merchant/model/merchant'
+import { isMerchantList, migrateMerchantList } from '@/features/merchant/model/merchant'
 import i18n from '@/app/i18n'
 import { defaultMeasurements, isMeasurementPreferences } from '@/features/measurements/model/preferences'
 import { ALL_SOURCE_CODES } from '@/features/catalog/model/sources'
@@ -67,7 +67,7 @@ export function parseSettingsBackup(json: string): ProfileState {
             || typeof profile.name !== 'string' || !profile.name.trim()) {
             throw new Error('The backup contains an invalid or duplicate profile.')
         }
-        if (Object.hasOwn(profile, 'merchants') && !isMerchantList(profile.merchants)) throw new Error('Invalid merchant data.')
+        if (Object.hasOwn(profile, 'merchants') && !isMerchantList(migrateMerchantList(profile.merchants))) throw new Error('Invalid merchant data.')
         ids.add(profile.id)
         if (!record(profile.settings, value.version === 1 ? ['selectedSources'] : ['selectedSources', 'measurements'])
             || !stringList(profile.settings.selectedSources, ALL_SOURCE_CODES)) {
@@ -96,6 +96,7 @@ export function parseSettingsBackup(json: string): ProfileState {
         ...state,
         profiles: state.profiles.map((profile) => ({
             ...profile,
+            ...(profile.merchants && { merchants: migrateMerchantList(profile.merchants) as typeof profile.merchants }),
             settings: { ...profile.settings, measurements: value.version === 1 ? defaultMeasurements(i18n.language) : { ...profile.settings.measurements } },
             catalog: { ...profile.catalog, filters: normalizeCatalogFilters(profile.catalog.filters) },
         })),
