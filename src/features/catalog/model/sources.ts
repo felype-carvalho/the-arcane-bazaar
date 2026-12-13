@@ -33,6 +33,10 @@ const SUPPLEMENTAL_5E_SOURCES = [
   { source: 'TftYP', name: 'Tales from the Yawning Portal' },
 ] as const
 
+const ADDITIONAL_SOURCE_ENTRIES = [
+  { id: 'MisMV2', source: 'MisMV2', name: 'Misplaced Monsters: Volume 2', published: '2026-12-02', group: 'supplement' },
+] satisfies readonly SourceEntry[]
+
 const SOURCE_GROUP_SET: ReadonlySet<string> = new Set(SOURCE_GROUPS)
 
 export function normalizeSource(source: string): string {
@@ -84,7 +88,7 @@ function createSourceRegistry(entries: SourceEntry[]): {
   return { definitions, names }
 }
 
-const SOURCE_REGISTRY = createSourceRegistry([...books.book, ...adventures.adventure])
+const SOURCE_REGISTRY = createSourceRegistry([...books.book, ...adventures.adventure, ...ADDITIONAL_SOURCE_ENTRIES])
 
 export const SOURCE_DEFINITIONS = SOURCE_REGISTRY.definitions
 export const ALL_SOURCE_CODES = SOURCE_DEFINITIONS.map(({ source }) => source)

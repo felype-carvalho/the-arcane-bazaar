@@ -345,6 +345,7 @@ export function normalizeItem(entity: ProcessedItemEntity, indexes: Normalizatio
         ...(Array.isArray(entity.miscTags) ? entity.miscTags.map(String) : []),
         ...(Array.isArray(entity.focus) ? entity.focus.map(String) : []),
         ...(Array.isArray(entity.resist) ? entity.resist.map((value) => `${String(value)} resistance`) : []),
+        ...(Array.isArray(entity.conditionImmune) ? entity.conditionImmune.filter((value): value is string => typeof value === 'string' && value.trim() !== '').map((condition) => `${condition.trim()} immunity`) : []),
         typeof entity.dmgType === 'string' ? DAMAGE_TYPES[entity.dmgType] ?? entity.dmgType : '',
     ]
 

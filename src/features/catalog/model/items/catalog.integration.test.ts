@@ -38,6 +38,9 @@ describe('catalog integration with the real corpus', () => {
         const fungalArmor = catalog.find((item) => item.name === 'Armor of Fungal Spores')
         const fungalChainShirt = fungalArmor?.variantOptions?.find((option) => option.resolvedItem.name === 'Chain Shirt of Fungal Spores')
         expect(fungalChainShirt?.resolvedItem.armorInformation).toContainEqual({ label: 'Base AC', value: 'AC 13 + Dex (max 2)' })
+        const mindCarapace = catalog.find((item) => item.name === 'Mind Carapace Armor' && item.source === 'VGM')
+        expect(mindCarapace?.tags).toContain('frightened immunity')
+        expect(mindCarapace?.variantOptions?.[0]?.resolvedItem.tags).toContain('frightened immunity')
         const skyship = catalog.find((item) => item.name === 'Skyship' && item.source === 'EGW')
         expect(skyship?.vehicleInformation).toEqual(expect.arrayContaining([
             { label: 'Speed', value: '10 mph' },
