@@ -39,5 +39,12 @@
     },
     "item--xphb--backpack": {
         "A Backpack holds up to 30 pounds within 1 cubic foot. It can also serve as a saddlebag.": "Uma Mochila comporta até 30 pounds em 1 cubic foot. Ela também pode servir como alforje."
+    },
+    "item--mismv2--chroapicosoa-fruit": {
+        "This icosahedron-shaped fruit is sour but delicious. As a Bonus Action, you can eat the fruit; roll on the Chroapicosoa Fruit Effects table to determine the effect.": "Esta fruta em forma de icosaedro é azeda, mas deliciosa. Como uma Ação Bônus, você pode comê-la. Role na tabela Efeitos da Fruta de Chroapicosoa para determinar o efeito.",
+        "Once you have consumed a fruit, 1d3 - 1 seeds remain. A seed planted in soil and watered daily for 30 days takes root as a chroapicosoa tree. The new tree produces its first fruit in 5d100 years.": "Depois que você consome uma fruta, restam 1d3 - 1 sementes. Uma semente plantada no solo e regada diariamente por 30 dias cria raízes e se torna uma árvore de chroapicosoa. A nova árvore dá seu primeiro fruto em 5d100 anos.",
+        "Chroapicosoa Fruit Effects": "Efeitos da Fruta de Chroapicosoa",
+        "The fruit provides enough nourishment to sustain you for 1 day.": "A fruta fornece alimento suficiente para sustentar você por 1 dia.",
+        "Until the start of your next turn, your Speed increases by 10 feet, and you have Advantage on Dexterity saving throws.": "Até o início do seu próximo turno, seu Deslocamento aumenta em 10 feet e você tem Vantagem nas salvaguardas de Destreza."
     }
 }
