@@ -60,7 +60,8 @@ describe('merchant inventory table', () => {
         const snapshot = publicSnapshot(merchant, 'en-US')
         const view = render(<Inventory snapshot={snapshot} editor={editor} />)
 
-        expect(within(screen.getByRole('table')).queryByText("PHB'24")).not.toBeInTheDocument()
+        const itemRow = screen.getByRole('row', { name: /Lantern/ })
+        expect(within(itemRow).getByText("PHB'24")).toBeInTheDocument()
         const price = screen.getByRole('spinbutton', { name: 'Base price' })
         const restore = screen.getByRole('button', { name: 'Restore automatic price' })
         expect(price).toHaveValue(0)
@@ -84,6 +85,9 @@ describe('merchant inventory table', () => {
         await user.keyboard('{Escape}')
 
         view.rerender(<Inventory snapshot={snapshot} />)
+        expect(within(screen.getByRole('table')).queryByText("PHB'24")).not.toBeInTheDocument()
+
+        view.rerender(<Inventory snapshot={snapshot} showSourceChips />)
         expect(within(screen.getByRole('table')).getByText("PHB'24")).toBeInTheDocument()
     })
 })

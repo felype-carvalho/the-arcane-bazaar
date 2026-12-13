@@ -228,7 +228,7 @@ export function MerchantPage() {
                                 }).join(', ')}
                             </p>}
                             {preview.entries.some((entry) => entryPrice(entry, merchant.modifiers) === null) && <p>{t('merchant.unknownCash')}</p>}
-                            <Inventory snapshot={publicSnapshot({ ...merchant, inventory: preview.entries, showSellingPrices: true }, language)} />
+                            <Inventory showSourceChips snapshot={publicSnapshot({ ...merchant, inventory: preview.entries, showSellingPrices: true }, language)} />
                         </div>
                         <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-border p-4">
                             <button className={`${actionButton} ${actionColors.orange}`} onClick={() => {

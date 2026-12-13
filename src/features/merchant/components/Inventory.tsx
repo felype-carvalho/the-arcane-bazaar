@@ -17,6 +17,7 @@ import { emptyInventoryFilters, InventoryFilters } from './InventoryFilters'
 
 interface InventoryProps {
     snapshot: MerchantPublicSnapshot
+    showSourceChips?: boolean
     editor?: {
         modifiers: PricingModifiers
         entries: MerchantInventoryEntry[]
@@ -26,7 +27,7 @@ interface InventoryProps {
     }
 }
 
-export function Inventory({ snapshot, editor }: InventoryProps) {
+export function Inventory({ snapshot, editor, showSourceChips = Boolean(editor) }: InventoryProps) {
     const { t, label, language } = useInterfaceTranslation()
     const showBothPrices = Boolean(editor || snapshot.showSellingPrices)
     const [filters, setFilters] = useState(emptyInventoryFilters)
@@ -75,7 +76,7 @@ export function Inventory({ snapshot, editor }: InventoryProps) {
                     return <tr key={entry.id} className="catalog-row align-middle">
                         <td className="min-w-32 max-w-md p-3">
                             {entry.item ? <button className="text-left font-display text-[13px] font-semibold text-cream" onClick={() => setDetail(entry.item)}>{entry.name}</button> : <span className="font-semibold">{entry.name}</span>}
-                            {!editor && entry.item?.source && <span className="ml-2"><SourceChip source={entry.item.source} /></span>}
+                            {showSourceChips && entry.item?.source && <span className="ml-2"><SourceChip source={entry.item.source} /></span>}
                         </td>
                         <td className="p-3"><TypeMark type={entry.type as Item['type']} /></td>
                         <td className="p-3 text-[12px] font-semibold"><ItemCategories categories={entry.item?.categories ?? []} /></td>
