@@ -23,8 +23,8 @@ export function AlertDialog({ title, message, onCancel, onConfirm }: AlertDialog
         >
             <p className="text-sm leading-6 text-cream">{message}</p>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
-                <button type="button" className="secondary-button" onClick={onCancel}>{t("common.cancel")}</button>
                 <button type="button" className="primary-button" onClick={onConfirm}>{t("common.continue")}</button>
+                <button type="button" className="primary-button [--button-border:#626874] [--button-top:#3c424c] [--button-bottom:#282d35] [--button-shadow:20_24_30]" onClick={onCancel}>{t("common.cancel")}</button>
             </div>
         </ModalDialog>,
         document.body,

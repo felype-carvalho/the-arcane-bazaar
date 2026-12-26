@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
-import { SettingsProvider } from '@/features/settings'
+import { SettingsProvider, useSettings, type SettingsContextValue } from '@/features/settings'
 import { MerchantRoute } from '@/pages/merchant/MerchantRoute'
-import { customItem } from '../model/merchant'
+import { createEntry, createMerchant, customItem } from '../model/merchant'
 vi.mock('@/features/catalog/api/catalog', () => ({ getItems: async () => [{ ...customItem('Rope'), source: 'PHB' }] }))
 
 describe('merchant editor', () => {
@@ -27,7 +27,13 @@ describe('merchant editor', () => {
         expect(within(market).getByText('Total for magic items')).toBeInTheDocument()
         expect(within(market).getByRole('button', { name: 'Magic item pricing rules' })).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Edit merchant' }))
-        await user.click(screen.getByRole('button', { name: 'Generate identity' }))
+        const generateIdentity = screen.getByRole('button', { name: 'Generate identity' })
+        const originalName = (screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value
+        await user.click(generateIdentity)
+        await user.keyboard('{Escape}')
+        expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(originalName)
+        await user.click(generateIdentity)
+        await user.click(within(screen.getByRole('dialog', { name: 'Replace identity draft' })).getByRole('button', { name: 'Continue' }))
         expect(screen.getByRole('combobox', { name: 'Species' })).not.toHaveValue('')
         expect(screen.getByRole('combobox', { name: 'Alignment' })).not.toHaveValue('')
         await user.clear(screen.getByRole('textbox', { name: 'Name' }))
@@ -64,7 +70,15 @@ describe('merchant editor', () => {
         const preview = screen.getByRole('dialog', { name: 'Generated stock preview' })
         expect(generator).not.toBeInTheDocument()
         expect(within(preview).getByRole('columnheader', { name: 'Calculated price (Buy/Sell)' })).toBeInTheDocument()
-        expect(within(preview).getByRole('button', { name: 'Replace inventory and cash' }).closest('footer')).toBeInTheDocument()
+        const replace = within(preview).getByRole('button', { name: 'Replace inventory and cash' })
+        expect(replace.closest('footer')).toBeInTheDocument()
+        const previewContents = preview.textContent
+        await user.click(replace)
+        expect(screen.getByRole('dialog', { name: 'Replace inventory and cash' })).toHaveTextContent(/entire inventory and cash balance/)
+        await user.keyboard('{Escape}')
+        expect(screen.getByRole('dialog', { name: 'Generated stock preview' })).toBe(preview)
+        expect(preview.textContent).toBe(previewContents)
+        expect(replace).toHaveFocus()
         await user.click(within(preview).getByRole('button', { name: 'Cancel' }))
         expect(screen.getByRole('dialog', { name: 'Stock generator' })).toBeInTheDocument()
         await user.keyboard('{Escape}')
@@ -89,6 +103,7 @@ describe('merchant editor', () => {
         await user.click(screen.getByRole('img', { name: 'Merchant portrait' }))
         const portraitDialog = screen.getByRole('dialog', { name: 'Change Portrait' })
         await user.click(within(portraitDialog).getByRole('button', { name: 'Clear image' }))
+        await user.click(within(screen.getByRole('dialog', { name: 'Remove portrait' })).getByRole('button', { name: 'Continue' }))
         expect(portraitDialog).not.toBeInTheDocument()
         expect(screen.queryByRole('img', { name: 'Merchant portrait' })).not.toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Custom sword' })).toBeInTheDocument()
@@ -121,5 +136,75 @@ describe('merchant editor', () => {
         expect(screen.getByRole('combobox', { name: 'Species' })).toHaveValue('Elf')
         await user.keyboard('{Escape}')
         expect(screen.getAllByRole('spinbutton', { name: 'Base price' })[0]).toHaveValue(0)
-    }, 15000)
+    }, 30000)
+
+    it('confirms destructive actions and discards warnings when the merchant or profile changes', async () => {
+        const user = userEvent.setup()
+        const merchant = createMerchant()
+        merchant.name = 'Mira'
+        merchant.inventory = [createEntry(customItem('Travel pack'), true), createEntry(customItem('Stock relic'), true)]
+        merchant.cash = 900
+        merchant.modifiers.custom = [{ id: 'tax', name: 'Festival tax', percent: 10 }]
+        const other = { ...createMerchant(), name: 'Rin' }
+        let settings!: SettingsContextValue
+        function SettingsProbe() {
+            settings = useSettings()
+            return null
+        }
+        render(<MemoryRouter><SettingsProvider><SettingsProbe /><MerchantRoute /></SettingsProvider></MemoryRouter>)
+        await screen.findByRole('button', { name: 'New merchant' }, { timeout: 10000 })
+        const profileId = settings.activeProfileId
+        await act(async () => { await settings.updateMerchants([merchant, other]) })
+
+        const removeItem = within(screen.getByRole('row', { name: /Travel pack/ })).getByRole('button', { name: 'Remove item' })
+        await user.click(removeItem)
+        const itemAlert = screen.getByRole('dialog', { name: 'Remove inventory item' })
+        expect(itemAlert).toHaveTextContent('Travel pack')
+        await user.click(within(itemAlert).getByRole('button', { name: 'Cancel' }))
+        expect(screen.getByRole('button', { name: 'Travel pack' })).toBeInTheDocument()
+        await user.click(removeItem)
+        await user.click(within(screen.getByRole('dialog', { name: 'Remove inventory item' })).getByRole('button', { name: 'Continue' }))
+        expect(screen.queryByRole('button', { name: 'Travel pack' })).not.toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Merchant Settings' }))
+        await user.click(screen.getByText('Price Modifiers'))
+        const removeModifier = screen.getByRole('button', { name: 'Remove Festival tax' })
+        await user.click(removeModifier)
+        expect(screen.getByRole('dialog', { name: 'Remove price modifier' })).toHaveTextContent('Festival tax')
+        await user.keyboard('{Escape}')
+        expect(removeModifier).toHaveFocus()
+        await user.click(removeModifier)
+        await user.click(within(screen.getByRole('dialog', { name: 'Remove price modifier' })).getByRole('button', { name: 'Continue' }))
+        expect(screen.queryByRole('button', { name: 'Remove Festival tax' })).not.toBeInTheDocument()
+        await user.keyboard('{Escape}')
+
+        await user.click(screen.getByRole('button', { name: 'Generate Stock' }))
+        const previewButton = screen.getByRole('button', { name: 'Preview generation' })
+        await waitFor(() => expect(previewButton).toBeEnabled())
+        await user.click(previewButton)
+        await user.click(screen.getByRole('button', { name: 'Replace inventory and cash' }))
+        expect(settings.profiles.find((profile) => profile.id === profileId)?.merchants?.[0]?.cash).toBe(900)
+        await user.click(within(screen.getByRole('dialog', { name: 'Replace inventory and cash' })).getByRole('button', { name: 'Continue' }))
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Stock relic' })).not.toBeInTheDocument()
+        expect(settings.profiles.find((profile) => profile.id === profileId)?.merchants?.[0]?.cash).not.toBe(900)
+
+        await user.click(screen.getByRole('button', { name: 'Delete' }))
+        expect(screen.getByRole('dialog', { name: 'Delete merchant' })).toHaveTextContent('Mira')
+        fireEvent.click(screen.getByRole('button', { name: /Rin/ }))
+        expect(screen.queryByRole('dialog', { name: 'Delete merchant' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /Mira/ })).toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Delete' }))
+        await act(async () => { await settings.createProfile('Another profile') })
+        expect(screen.queryByRole('dialog', { name: 'Delete merchant' })).not.toBeInTheDocument()
+        await act(async () => { await settings.selectProfile(profileId) })
+        await user.click(await screen.findByRole('button', { name: /Rin/ }))
+        await user.click(screen.getByRole('button', { name: 'Delete' }))
+        const deleteAlert = screen.getByRole('dialog', { name: 'Delete merchant' })
+        expect(deleteAlert).toHaveTextContent('Rin')
+        await user.click(within(deleteAlert).getByRole('button', { name: 'Continue' }))
+        expect(screen.queryByRole('button', { name: /Rin/ })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /Mira/ })).toHaveAttribute('aria-pressed', 'true')
+    }, 30000)
 })

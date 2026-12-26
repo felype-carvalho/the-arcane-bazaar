@@ -4,6 +4,7 @@ import { pricingAdjustments } from '@/features/catalog/model/pricing'
 import { JoinShopTooltip } from './JoinShopTooltip'
 import { ALIGNMENTS, SPECIES, alignmentValue } from '../model/identity'
 import { ModalDialog } from '@/components/ui/ModalDialog'
+import { AlertDialog } from '@/components/ui/AlertDialog'
 import { Notification } from '@/components/ui/Notification'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Trans } from 'react-i18next'
@@ -44,6 +45,7 @@ const actionColors = {
 const panel = 'rounded-lg border border-gold/30 bg-panel p-4 md:p-6'
 
 type MerchantNotification = { type: 'itemAdded'; item: Item } | { type: 'linkCopied' }
+type MerchantAction = { type: 'deleteMerchant' | 'replaceStock' } | { type: 'removeItem' | 'removeModifier'; id: string }
 
 export function MerchantPage() {
     const settings = useSettings()
@@ -64,6 +66,11 @@ export function MerchantPage() {
     const [customDraft, setCustomDraft] = useState<{ entry: MerchantInventoryEntry; editing: boolean }>()
     const [generatorOpen, setGeneratorOpen] = useState(false)
     const [preview, setPreview] = useState<ReturnType<typeof generateInventory>>()
+    const [confirmation, setConfirmation] = useState<{
+        action: MerchantAction
+        merchantId: string
+        profileId: string
+    }>()
     const [detail, setDetail] = useState<Item>()
     const [message, setMessage] = useState('')
     const [dirty, setDirty] = useState(false)
@@ -73,6 +80,9 @@ export function MerchantPage() {
     const commonAdjustments = merchant && pricingAdjustments('Common', merchant.modifiers)
     const magicAdjustments = merchant && pricingAdjustments('Magic', merchant.modifiers)
     const previewCash = preview && merchant ? stockCash(preview.entries, merchant.modifiers) : 0
+    const pendingAction = confirmation && confirmation.merchantId === merchant?.id && confirmation.profileId === settings.activeProfileId
+        ? confirmation.action
+        : undefined
     useEffect(() => {
         setEditOpen(false)
         setPortraitOpen(false)
@@ -82,6 +92,7 @@ export function MerchantPage() {
         setCustomDraft(undefined)
         setGeneratorOpen(false)
         setPreview(undefined)
+        setConfirmation(undefined)
     }, [merchant?.id, settings.activeProfileId])
     useEffect(() => {
         if (!notification) return
@@ -108,6 +119,59 @@ export function MerchantPage() {
     }
     const change = (patch: Partial<Merchant>) => { if (merchant) changeList(merchants.map((entry) => entry.id === merchant.id ? { ...entry, ...patch, updatedAt: new Date().toISOString() } : entry)) }
     const changeEntry = (id: string, patch: Partial<MerchantInventoryEntry>) => change({ inventory: merchant!.inventory.map((entry) => entry.id === id ? { ...entry, ...patch } : entry) })
+    const requestConfirmation = (action: MerchantAction) => {
+        if (merchant) setConfirmation({ action, merchantId: merchant.id, profileId: settings.activeProfileId })
+    }
+    const itemToRemove = pendingAction?.type === 'removeItem' ? merchant?.inventory.find((entry) => entry.id === pendingAction.id) : undefined
+    const modifierToRemove = pendingAction?.type === 'removeModifier' ? merchant?.modifiers.custom.find((entry) => entry.id === pendingAction.id) : undefined
+    let confirmationMessage: string | undefined
+    if (merchant && pendingAction) {
+        switch (pendingAction.type) {
+            case 'deleteMerchant': {
+                const name = merchant.name || t('merchant.unnamed')
+                confirmationMessage = t(sessionMerchant() === merchant.id ? 'merchant.confirm.deleteHostedMerchant' : 'merchant.confirm.deleteMerchant', { name })
+                break
+            }
+            case 'replaceStock':
+                if (preview) confirmationMessage = t('merchant.confirm.replaceStock')
+                break
+            case 'removeItem':
+                if (itemToRemove) confirmationMessage = t('merchant.confirm.removeItem', { name: itemName(itemToRemove.item, language) })
+                break
+            case 'removeModifier':
+                if (modifierToRemove) confirmationMessage = t('merchant.confirm.removeModifier', { name: modifierToRemove.name })
+                break
+        }
+    }
+    useEffect(() => {
+        if (confirmation && !confirmationMessage) setConfirmation(undefined)
+    }, [confirmation, confirmationMessage])
+    const confirmAction = () => {
+        setConfirmation(undefined)
+        if (!merchant || !pendingAction || !confirmationMessage) return
+        switch (pendingAction.type) {
+            case 'deleteMerchant': {
+                if (sessionMerchant() === merchant.id) stopSession()
+                const remaining = merchants.filter((entry) => entry.id !== merchant.id)
+                changeList(remaining)
+                setSelected(remaining[0]?.id ?? '')
+                break
+            }
+            case 'replaceStock':
+                if (preview) {
+                    change({ inventory: preview.entries, cash: previewCash, coins: coinsFromGp(previewCash) })
+                    setPreview(undefined)
+                    setGeneratorOpen(false)
+                }
+                break
+            case 'removeItem':
+                change({ inventory: merchant.inventory.filter((entry) => entry.id !== pendingAction.id) })
+                break
+            case 'removeModifier':
+                change({ modifiers: { ...merchant.modifiers, custom: merchant.modifiers.custom.filter((entry) => entry.id !== pendingAction.id) } })
+                break
+        }
+    }
     const add = () => { const next = createMerchant(); changeList([...merchants, next]); setSelected(next.id); setPreview(undefined) }
     const available = applySourceSelection(items, settings.settings.selectedSources)
     const numeric = (value: string, min: number, max = Number.MAX_SAFE_INTEGER) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max
@@ -145,7 +209,7 @@ export function MerchantPage() {
             </header>
             <div className="mb-5 flex flex-wrap items-center gap-3">
                 <p role="status" className="text-sm text-silver">{t(`merchant.${saveStatus}`)}</p>{saveStatus === 'saveError' && <button className="secondary-button" onClick={() => changeList(merchants)}>{t('merchant.retry')}</button>}{message && <p role="status" className="text-sm text-gold">{message}</p>}</div>
-            <div className="grid items-start gap-5 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)]">
+            <div className="grid items-start gap-5 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
                 <aside className={`${panel} ${merchant ? 'lg:row-span-3 xl:row-span-2 xl:self-stretch' : ''}`}>
                     <input className="field w-full" aria-label={t('merchant.search')} placeholder={t('merchant.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
                     <ul className="mt-4 space-y-2">{merchants.filter((entry) => `${entry.name} ${entry.location}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((entry) => <li key={entry.id}>
@@ -162,10 +226,12 @@ export function MerchantPage() {
                     <p>{t('merchant.empty')}</p>
                 </section> : <div className="contents">
                     <section className={`${panel} min-w-0 xl:row-span-2 xl:self-stretch`}>
-                        <h2 className="mb-4 flex items-center gap-2 font-display text-xl text-gold">
-                            <BookUser size={19} className="shrink-0" aria-hidden="true" />{t('merchant.information')}
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                            <h2 className="flex items-center gap-2 font-display text-xl text-gold">
+                                <BookUser size={19} className="shrink-0" aria-hidden="true" />{t('merchant.information')}
+                            </h2>
                             <button className="icon-button shrink-0" aria-haspopup="dialog" aria-label={t('merchant.settings')} title={t('merchant.settings')} onClick={() => setSettingsOpen(true)}><Settings size={18} /></button>
-                        </h2>
+                        </div>
                         <div className="flex items-start gap-3 sm:gap-5">
                             <button type="button" className="group relative size-20 shrink-0 sm:size-28 cursor-pointer overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold" aria-label={t('merchant.photo')} title={t('merchant.photo')} aria-haspopup="dialog" onClick={() => setPortraitOpen(true)}>
                                 <MerchantPortrait photo={merchant.photo} alt={t('merchant.photoAlt')} className="h-full w-full rounded-lg" />
@@ -185,7 +251,7 @@ export function MerchantPage() {
                             <button type="button" className={`${actionButton} ${actionColors.yellow}`} aria-label={t('merchant.edit')} title={t('merchant.edit')} aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
                                 <Pencil size={16} aria-hidden="true" />
                             </button>
-                            <button type="button" className={`${actionButton} ${actionColors.red}`} aria-label={t('merchant.delete')} title={t('merchant.delete')} onClick={() => { if (window.confirm(t('merchant.confirmDelete'))) { if (sessionMerchant() === merchant.id) stopSession(); changeList(merchants.filter((entry) => entry.id !== merchant.id)); setSelected(merchants.find((entry) => entry.id !== merchant.id)?.id ?? '') } }}>
+                            <button type="button" className={`${actionButton} ${actionColors.red}`} aria-label={t('merchant.delete')} title={t('merchant.delete')} onClick={() => requestConfirmation({ type: 'deleteMerchant' })}>
                                 <Trash2 size={16} aria-hidden="true" />
                             </button>
                         </div>
@@ -215,7 +281,7 @@ export function MerchantPage() {
                         {catalogStatus === 'error' && <p role="alert">{t('merchant.loadError')} <button className="secondary-button" onClick={() => setCatalogAttempt((value) => value + 1)}>{t('merchant.retry')}</button>
                         </p>}
                     </ModalDialog>}
-                    {preview && <ModalDialog title={t('merchant.previewTitle')} titleId="merchant-preview-title" eyebrow={t('merchant.generator')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => setPreview(undefined)} bodyClassName="flex min-h-0 flex-col">
+                    {preview && <ModalDialog inactive={pendingAction?.type === 'replaceStock' && Boolean(confirmationMessage)} title={t('merchant.previewTitle')} titleId="merchant-preview-title" eyebrow={t('merchant.generator')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => setPreview(undefined)} bodyClassName="flex min-h-0 flex-col">
                         <div className="min-h-0 overflow-y-auto px-6 pb-4">
                             <p className="my-3 text-sm text-muted">{t('merchant.previewHint')}</p>
                             <p className="text-sm">
@@ -231,11 +297,7 @@ export function MerchantPage() {
                             <Inventory showSourceChips snapshot={publicSnapshot({ ...merchant, inventory: preview.entries, showSellingPrices: true }, language)} />
                         </div>
                         <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-border p-4">
-                            <button className={`${actionButton} ${actionColors.orange}`} onClick={() => {
-                                change({ inventory: preview.entries, cash: previewCash, coins: coinsFromGp(previewCash) })
-                                setPreview(undefined)
-                                setGeneratorOpen(false)
-                            }}>{t('merchant.apply')}</button>
+                            <button className={`${actionButton} ${actionColors.orange}`} onClick={() => requestConfirmation({ type: 'replaceStock' })}>{t('merchant.apply')}</button>
                             <button className={`${actionButton} ${actionColors.red}`} onClick={() => setPreview(undefined)}>{t('merchant.cancel')}</button>
                         </footer>
                     </ModalDialog>}
@@ -243,9 +305,12 @@ export function MerchantPage() {
                         <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-gold">
                             <Share2 size={19} />{t('merchant.share')}</h2>
                         <p className="mb-4 text-sm text-muted">{t('merchant.sessionHint')}</p>{session.code && sessionMerchant() === merchant.id ? <div className="space-y-3">
-                            <p role="status" className="flex items-center gap-2">
-                                {session.status === 'online' && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-red-500 motion-safe:animate-pulse" />}
-                                <span>{t(session.status === 'online' ? 'merchant.online' : session.status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')} {String.fromCharCode(183)} {t('merchant.count')}: {session.count}</span>
+                            <p role="status" className="grid gap-1">
+                                <span className="flex items-center gap-2">
+                                    {session.status === 'online' && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-red-500 motion-safe:animate-pulse" />}
+                                    <span>{t(session.status === 'online' ? 'merchant.online' : session.status === 'connecting' ? 'merchant.connecting' : 'merchant.offline')}</span>
+                                </span>
+                                <span>{t('merchant.count')}: {session.count}</span>
                             </p>
                             <strong className="block font-mono text-2xl tracking-widest text-gold">{session.code}</strong>
                             <div className="flex flex-wrap gap-3">
@@ -260,7 +325,7 @@ export function MerchantPage() {
                             </h2>
 
                         </div>
-                        <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5 xl:grid-cols-3">
+                        <div className="mt-3 grid grid-cols-2 gap-3">
                             {COIN_UNITS.map((unit) => {
                                 const coins = merchant.coins ?? coinsFromGp(merchant.cash)
                                 return <label key={unit} className="flex min-w-0 items-center gap-2">
@@ -292,7 +357,7 @@ export function MerchantPage() {
                             entries: merchant.inventory,
                             onChange: changeEntry,
                             onEdit: (entry) => setCustomDraft({ entry: structuredClone(entry), editing: true }),
-                            onRemove: (id) => change({ inventory: merchant.inventory.filter((entry) => entry.id !== id) }),
+                            onRemove: (id) => requestConfirmation({ type: 'removeItem', id }),
                         }} />
                         {catalogOpen && <CatalogPickerModal items={available} onAdd={(item, catalogSelection) => { change({ inventory: [...merchant.inventory, { ...createEntry(item), catalogSelection }] }); showNotification({ type: 'itemAdded', item }) }} onClose={() => setCatalogOpen(false)} />}
                         {customDraft && <CustomItemModal catalogItems={available} entry={customDraft.entry} editing={customDraft.editing} onClose={() => setCustomDraft(undefined)} onSave={(entry) => {
@@ -303,8 +368,8 @@ export function MerchantPage() {
                 </div>}</div>
             {merchant && editOpen && <MerchantEditModal key={merchant.id} merchant={merchant} onClose={() => setEditOpen(false)} onSave={(draft) => { change(draft); setEditOpen(false) }} />}
             {merchant && portraitOpen && <PortraitModal key={merchant.id} hasPortrait={Boolean(merchant.photo)} onClose={() => setPortraitOpen(false)} onSave={(photo) => { change({ photo }); setPortraitOpen(false) }} />}
-            {merchant && settingsOpen && <ModalDialog title={t('merchant.settings')} titleId="merchant-settings-title" eyebrow={t('merchant.information')} icon={<Settings size={20} />} onClose={() => setSettingsOpen(false)}>
-                <PricingModifierFields modifiers={merchant.modifiers} setModifiers={(update) => change({ modifiers: typeof update === 'function' ? update(merchant.modifiers) : update })} />
+            {merchant && settingsOpen && <ModalDialog inactive={pendingAction?.type === 'removeModifier' && Boolean(confirmationMessage)} title={t('merchant.settings')} titleId="merchant-settings-title" eyebrow={t('merchant.information')} icon={<Settings size={20} />} onClose={() => setSettingsOpen(false)}>
+                <PricingModifierFields modifiers={merchant.modifiers} setModifiers={(update) => change({ modifiers: typeof update === 'function' ? update(merchant.modifiers) : update })} onRemoveModifier={(id) => requestConfirmation({ type: 'removeModifier', id })} />
                 <label className="mt-4 flex items-center gap-2 text-sm text-gold">
                     <input type="checkbox" checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />
                     {t('merchant.showCash')}
@@ -314,6 +379,12 @@ export function MerchantPage() {
                     {t('merchant.showSellingPrices')}
                 </label>
             </ModalDialog>}
+            {pendingAction && confirmationMessage && <AlertDialog
+                title={t(`merchant.confirm.${pendingAction.type}Title`)}
+                message={confirmationMessage}
+                onCancel={() => setConfirmation(undefined)}
+                onConfirm={confirmAction}
+            />}
             <Notification
                 text={notification?.type === 'itemAdded' ? <Trans
                     i18nKey="merchant.itemAdded"

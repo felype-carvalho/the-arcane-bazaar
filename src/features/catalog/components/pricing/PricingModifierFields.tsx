@@ -4,7 +4,12 @@ import { useInterfaceTranslation } from '@/app/i18n'
 import { ECONOMY_OPTIONS, MAGIC_FREQUENCY_OPTIONS, MARKET_OPTIONS, NEGOTIATION_OPTIONS, REPUTATION_OPTIONS, type PricingModifierOption } from '../../model/pricing'
 import type { PricingModifiers } from '../../types'
 
-export function PricingModifierFields({ modifiers, setModifiers, showMagic = true }: { modifiers: PricingModifiers; setModifiers: Dispatch<SetStateAction<PricingModifiers>>; showMagic?: boolean }) {
+export function PricingModifierFields({ modifiers, setModifiers, showMagic = true, onRemoveModifier }: {
+    modifiers: PricingModifiers
+    setModifiers: Dispatch<SetStateAction<PricingModifiers>>
+    showMagic?: boolean
+    onRemoveModifier?: (id: string) => void
+}) {
     const { t, percent } = useInterfaceTranslation()
     const [customName, setCustomName] = useState('')
     const [customPercent, setCustomPercent] = useState('')
@@ -40,7 +45,10 @@ export function PricingModifierFields({ modifiers, setModifiers, showMagic = tru
                             {modifiers.custom.map((modifier) => (
                                 <li key={modifier.id} className="flex items-center justify-between rounded border border-border bg-surface px-2.5 py-2 text-[11px] text-cream">
                                     <span>{modifier.name} <span className="text-gold">{percent(modifier.percent)}</span></span>
-                                    <button className="text-muted hover:text-red-400" onClick={() => setModifiers((current) => ({ ...current, custom: current.custom.filter((entry) => entry.id !== modifier.id) }))} aria-label={t("common.removeNamed", { name: modifier.name })}><Trash2 size={13} /></button>
+                                    <button type="button" className="text-muted hover:text-red-400" onClick={() => {
+                                        if (onRemoveModifier) onRemoveModifier(modifier.id)
+                                        else setModifiers((current) => ({ ...current, custom: current.custom.filter((entry) => entry.id !== modifier.id) }))
+                                    }} aria-label={t("common.removeNamed", { name: modifier.name })}><Trash2 size={13} /></button>
                                 </li>
                             ))}
                         </ul>

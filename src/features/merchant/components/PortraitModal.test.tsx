@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { PortraitModal } from './PortraitModal'
@@ -40,6 +40,35 @@ describe('merchant portraits', () => {
         finish('data:image/webp;base64,AAA')
         await waitFor(() => expect(screen.queryByRole('img')).not.toBeInTheDocument())
         expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    })
+
+    it('uses distinct confirmations for replacing and removing a saved portrait', async () => {
+        const user = userEvent.setup()
+        const save = vi.fn()
+        const close = vi.fn()
+        render(<PortraitModal hasPortrait onSave={save} onClose={close} />)
+        await user.click(screen.getByRole('radio', { name: 'URL' }))
+        fireEvent.change(screen.getByRole('textbox', { name: 'Image URL' }), { target: { value: 'https://example.com/new.webp' } })
+        fireEvent.load(screen.getByRole('img'))
+        const saveButton = screen.getByRole('button', { name: 'Save' })
+        await user.click(saveButton)
+        const replacement = screen.getByRole('dialog', { name: 'Replace portrait' })
+        expect(replacement).toHaveTextContent(/selected image will replace/)
+        await user.keyboard('{Escape}')
+        expect(saveButton).toHaveFocus()
+        expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/new.webp')
+        expect(save).not.toHaveBeenCalled()
+        expect(close).not.toHaveBeenCalled()
+
+        await user.click(screen.getByRole('button', { name: 'Clear image' }))
+        const removal = screen.getByRole('dialog', { name: 'Remove portrait' })
+        expect(removal).toHaveTextContent(/saved portrait will be removed/)
+        await user.click(within(removal).getByRole('button', { name: 'Cancel' }))
+        expect(save).not.toHaveBeenCalled()
+
+        await user.click(saveButton)
+        await user.click(within(screen.getByRole('dialog', { name: 'Replace portrait' })).getByRole('button', { name: 'Continue' }))
+        expect(save).toHaveBeenCalledExactlyOnceWith('https://example.com/new.webp')
     })
 
     it('saves processed files and shows a placeholder for failed external portraits', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Pencil, RefreshCw, Save, X } from 'lucide-react'
 import { ModalDialog } from '@/components/ui/ModalDialog'
+import { AlertDialog } from '@/components/ui/AlertDialog'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { areCatalogTextsLoaded, loadCatalogTexts, presentItem } from '@/features/catalog/model/item-translations'
 import { CATEGORIES } from '@/features/catalog/model/items/categories'
@@ -9,7 +10,7 @@ import { resolveItemSelection } from '@/features/catalog/model/items/resolve-ite
 import type { Item } from '@/features/catalog/types'
 import type { MerchantInventoryEntry } from '../types'
 import { findCatalogFamily, findCatalogSelection, saveItemDraft } from '../model/item-editor'
-import { AdvancedItemFields } from './AdvancedItemFields'
+import { AdvancedItemFields, type AdvancedItemRemoval } from './AdvancedItemFields'
 import { ItemConfiguration } from './ItemConfiguration'
 import { merchantAction, merchantColors } from './merchant-actions'
 
@@ -51,6 +52,10 @@ function ItemEditorForm({ entry, editing, catalogItems = [], onSave, onClose }: 
     const [quantity, setQuantity] = useState(String(entry.quantity))
     const [price, setPrice] = useState(entry.manualPrice === null ? '' : String(entry.manualPrice))
     const [pending, setPending] = useState(false)
+    const [confirmation, setConfirmation] = useState<{
+        action: AdvancedItemRemoval | 'replaceConfiguration'
+        apply: () => void
+    }>()
     const change = (patch: Partial<Item>) => { setItem((current) => ({ ...current, ...patch })); setModified(true) }
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -58,7 +63,7 @@ function ItemEditorForm({ entry, editing, catalogItems = [], onSave, onClose }: 
         const saved = saveItemDraft(original, { ...item, name: item.name.trim() }, draftLanguage)
         onSave({ ...entry, item: saved, catalogSelection: selection, quantity: Number(quantity), manualPrice: price === '' ? null : Number(price) })
     }
-    return <ModalDialog title={t(editing ? 'merchant.editItem' : 'merchant.custom')} titleId="merchant-custom-title" eyebrow={t('merchant.inventory')} icon={<Pencil size={20} />} onClose={onClose} dialogWidth="min(900px, 100%)">
+    return <ModalDialog inactive={Boolean(confirmation)} title={t(editing ? 'merchant.editItem' : 'merchant.custom')} titleId="merchant-custom-title" eyebrow={t('merchant.inventory')} icon={<Pencil size={20} />} onClose={onClose} dialogWidth="min(900px, 100%)">
         <form className="space-y-4" onSubmit={submit}>
             <label className="block text-sm text-gold">{t('merchant.name')}<input autoFocus required pattern=".*\S.*" className="field mt-1 w-full" value={item.name} onChange={(event) => change({ name: event.target.value })} /></label>
             <label className="block text-sm text-gold">{t('merchant.description')}<textarea className="field mt-1 min-h-16 w-full resize-y py-2!" value={item.description} onChange={(event) => change({ description: event.target.value, descriptionBlocks: [{ type: 'paragraph', text: event.target.value }] })} /></label>
@@ -72,17 +77,21 @@ function ItemEditorForm({ entry, editing, catalogItems = [], onSave, onClose }: 
             </div>
             <details className="rounded border border-border p-4"><summary className="cursor-pointer font-display text-sm text-gold">{t('merchant.advanced')}</summary><div className="mt-4 space-y-5">
                 {family && (family.groupOptions || family.variantOptions) && <ItemConfiguration family={family} groupId={selection?.groupId} baseId={selection?.baseId} onChange={(groupId, baseId) => {
-                    if (modified && !window.confirm(t('merchant.replaceConfiguration'))) return
-                    const resolved = resolveItemSelection(family, groupId, baseId)
-                    setSelection({ familyId: family.id, groupId, baseId: resolved.selectedBaseOption?.id })
-                    setPending(Boolean(resolved.pendingSelection))
-                    setModified(false)
-                    if (!resolved.pendingSelection) {
-                        const next = structuredClone(resolved.effectiveItem)
-                        setOriginal(next); setItem(presentItem(next, draftLanguage)); setModified(false)
+                    const apply = () => {
+                        const resolved = resolveItemSelection(family, groupId, baseId)
+                        setSelection({ familyId: family.id, groupId, baseId: resolved.selectedBaseOption?.id })
+                        setPending(Boolean(resolved.pendingSelection))
+                        setModified(false)
+                        if (!resolved.pendingSelection) {
+                            const next = structuredClone(resolved.effectiveItem)
+                            setOriginal(next)
+                            setItem(presentItem(next, draftLanguage))
+                        }
                     }
+                    if (modified) setConfirmation({ action: 'replaceConfiguration', apply })
+                    else apply()
                 }} />}
-                <AdvancedItemFields item={item} onChange={change} />
+                <AdvancedItemFields item={item} onChange={change} onConfirmRemoval={(action, apply) => setConfirmation({ action, apply })} />
             </div></details>
             {pending && <p role="status" className="text-sm text-gold">{t('merchant.selectConfiguration')}</p>}
             <div className="flex flex-wrap justify-end gap-3">
@@ -90,5 +99,11 @@ function ItemEditorForm({ entry, editing, catalogItems = [], onSave, onClose }: 
                 <button type="submit" disabled={pending} className={`${merchantAction} ${merchantColors.green}`}><Save size={14} aria-hidden="true" />{t('merchant.saveItem')}</button>
             </div>
         </form>
+        {confirmation && <AlertDialog
+            title={t(`merchant.confirm.${confirmation.action}Title`)}
+            message={t(`merchant.confirm.${confirmation.action}`)}
+            onCancel={() => setConfirmation(undefined)}
+            onConfirm={() => { setConfirmation(undefined); confirmation.apply() }}
+        />}
     </ModalDialog>
 }
