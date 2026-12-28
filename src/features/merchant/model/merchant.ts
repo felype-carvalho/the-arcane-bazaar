@@ -7,6 +7,7 @@ import type { Merchant, MerchantGenerationSettings, MerchantInventoryEntry, Merc
 
 export const MAGIC_RARITIES = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary'] as const
 export const MAGIC_STOCK = [[6, 4, 1, 0, 0], [10, 17, 6, 1, 0], [3, 7, 11, 7, 2], [0, 0, 5, 11, 9]] as const
+export const DEFAULT_GENERATED_ITEM_MAX = 3
 export const SHOP_CATEGORIES: Record<string, readonly Category[]> = {
     general: ['Adventuring Gear', 'Tool', 'Trade Good', 'Bag/Container', 'Food and Drink'],
     adventure: ['Adventuring Gear', 'Ammunition', 'Bag/Container', 'Weapon', 'Armor'],
@@ -23,7 +24,7 @@ export const SHOP_CATEGORIES: Record<string, readonly Category[]> = {
     tattoo: ['Tattoo'],
 }
 export function createMerchant(): Merchant {
-    return { id: crypto.randomUUID(), name: '', alignment: 'unaligned', species: '', location: '', photo: '', cash: 0, showCash: false, inventory: [], updatedAt: new Date().toISOString(), generation: { shopType: 'general', level: 1, players: 5, mundaneCount: 20, variance: 20 }, modifiers: structuredClone(DEFAULT_MODIFIERS) }
+    return { id: crypto.randomUUID(), name: '', alignment: 'unaligned', species: '', location: '', photo: '', cash: 0, showCash: false, inventory: [], updatedAt: new Date().toISOString(), generation: { shopType: 'general', level: 1, players: 5, mundaneCount: 20, variance: 20, mundaneItemMax: DEFAULT_GENERATED_ITEM_MAX, magicItemMax: DEFAULT_GENERATED_ITEM_MAX }, modifiers: structuredClone(DEFAULT_MODIFIERS) }
 }
 export function entryPricing(entry: MerchantInventoryEntry, modifiers: PricingModifiers) {
     if (entry.manualPrice === 0) return { buyPrice: 0, sellPrice: 0 }
@@ -72,25 +73,41 @@ export function generateInventory(items: Item[], settings: MerchantGenerationSet
     const families = resolveFamilies(items).map((family) => family.filter((item) => matchesShop(item, settings.shopType))).filter((family) => family.length)
     const entries: MerchantInventoryEntry[] = []
     const shortages: string[] = []
-    const used = new Set<string>()
+    const entriesByItem = new Map<string, MerchantInventoryEntry>()
     const pick = <T,>(values: T[]): T => values[Math.floor(random() * values.length)]
     const varying = (base: number) => Math.max(0, Math.round(base * (1 + (random() * 2 - 1) * settings.variance / 100)))
-    const draw = (pool: Item[][], count: number, key: string, repeat: boolean) => {
-        for (let index = 0; index < count; index++) {
-            const fresh = pool.map((family) => family.filter((item) => !used.has(item.id))).filter((family) => family.length)
-            const eligible = fresh.length ? fresh : repeat ? pool : []
-            if (!eligible.length) { shortages.push(`${key}: ${count - index}`); break }
+    const draw = (pool: Item[][], count: number, key: string, countUnits: boolean, itemMax: number) => {
+        let remaining = count
+        while (remaining > 0) {
+            const fresh = pool.map((family) => family.filter((item) => !entriesByItem.has(item.id))).filter((family) => family.length)
+            const eligible = !fresh.length && countUnits
+                ? pool.map((family) => family.filter((item) => (entriesByItem.get(item.id)?.quantity ?? 0) < itemMax)).filter((family) => family.length)
+                : fresh
+            if (!eligible.length) { shortages.push(`${key}: ${remaining}`); break }
             const item = pick(pick(eligible))
-            used.add(item.id)
-            const existing = entries.find((entry) => entry.item.id === item.id)
-            if (existing) existing.quantity++
-            else entries.push(createEntry(item))
+            const existing = entriesByItem.get(item.id)
+            const limit = countUnits ? Math.min(itemMax - (existing?.quantity ?? 0), remaining) : itemMax
+            const quantity = 1 + Math.floor(random() * limit)
+            if (existing) existing.quantity += quantity
+            else {
+                const entry = { ...createEntry(item), quantity }
+                entriesByItem.set(item.id, entry)
+                entries.push(entry)
+            }
+            remaining -= countUnits ? quantity : 1
         }
     }
-    draw(families.map((family) => family.filter((item) => item.type === 'Common')).filter((family) => family.length), varying(settings.mundaneCount), 'Common', false)
+    const mundaneTarget = varying(settings.mundaneCount)
+    draw(families.map((family) => family.filter((item) => item.type === 'Common')).filter((family) => family.length), mundaneTarget, 'Common', false, settings.mundaneItemMax ?? DEFAULT_GENERATED_ITEM_MAX)
     const tier = settings.level <= 4 ? 0 : settings.level <= 10 ? 1 : settings.level <= 16 ? 2 : 3
-    MAGIC_RARITIES.forEach((rarity, index) => draw(families.map((family) => family.filter((item) => item.type === 'Magic' && item.rarity === rarity)).filter((family) => family.length), varying(MAGIC_STOCK[tier][index] * (1 + 0.1 * Math.max(0, settings.players - 5))), rarity, true))
-    return { entries, shortages }
+    const playerScale = 1 + 0.1 * Math.max(0, settings.players - 5)
+    let magicTarget = 0
+    MAGIC_RARITIES.forEach((rarity, index) => {
+        const target = varying(MAGIC_STOCK[tier][index] * playerScale)
+        magicTarget += target
+        draw(families.map((family) => family.filter((item) => item.type === 'Magic' && item.rarity === rarity)).filter((family) => family.length), target, rarity, true, settings.magicItemMax ?? DEFAULT_GENERATED_ITEM_MAX)
+    })
+    return { entries, shortages, targets: { mundane: mundaneTarget, magic: magicTarget } }
 }
 export function publicSnapshot(merchant: Merchant, language: string): MerchantPublicSnapshot {
     return {
@@ -152,9 +169,19 @@ export function migrateMerchantList(value: unknown): unknown {
     })
 }
 
+function validGeneration(settings: MerchantGenerationSettings): boolean {
+    const validMax = (value?: number) => value === undefined || (Number.isSafeInteger(value) && value >= 1)
+    return Number.isInteger(settings.level) && settings.level >= 1 && settings.level <= 20
+        && Number.isInteger(settings.players) && settings.players > 0
+        && Number.isInteger(settings.mundaneCount) && settings.mundaneCount >= 0
+        && Number.isFinite(settings.variance) && settings.variance >= 0 && settings.variance <= 100
+        && Object.hasOwn(SHOP_CATEGORIES, settings.shopType)
+        && validMax(settings.mundaneItemMax) && validMax(settings.magicItemMax)
+}
+
 export function isMerchantList(value: unknown): value is Merchant[] {
     if (!Array.isArray(value)) return false
     try {
-        return value.every((merchant: Merchant) => typeof merchant.id === 'string' && validModifiers(merchant.modifiers) && typeof merchant.name === 'string' && typeof merchant.location === 'string' && (merchant.alignment === undefined || typeof merchant.alignment === 'string') && (merchant.species === undefined || typeof merchant.species === 'string') && (merchant.race === undefined || typeof merchant.race === 'string') && isPortrait(merchant.photo) && Number.isFinite(merchant.cash) && merchant.cash >= 0 && (merchant.coins === undefined || COIN_UNITS.every((unit) => Number.isSafeInteger(merchant.coins?.[unit]) && merchant.coins![unit] >= 0) && coinsToGp(merchant.coins) === merchant.cash) && typeof merchant.showCash === 'boolean' && (merchant.showSellingPrices === undefined || typeof merchant.showSellingPrices === 'boolean') && typeof merchant.updatedAt === 'string' && Number.isInteger(merchant.generation.level) && merchant.generation.level >= 1 && merchant.generation.level <= 20 && Number.isInteger(merchant.generation.players) && merchant.generation.players > 0 && Number.isInteger(merchant.generation.mundaneCount) && merchant.generation.mundaneCount >= 0 && Number.isFinite(merchant.generation.variance) && merchant.generation.variance >= 0 && merchant.generation.variance <= 100 && Object.hasOwn(SHOP_CATEGORIES, merchant.generation.shopType) && Array.isArray(merchant.inventory) && merchant.inventory.every((entry) => typeof entry.id === 'string' && (entry.catalogSelection === undefined || entry.catalogSelection !== null && typeof entry.catalogSelection.familyId === 'string' && (entry.catalogSelection.groupId === undefined || typeof entry.catalogSelection.groupId === 'string') && (entry.catalogSelection.baseId === undefined || typeof entry.catalogSelection.baseId === 'string')) && validItem(entry.item) && typeof entry.custom === 'boolean' && Number.isSafeInteger(entry.quantity) && entry.quantity >= 0 && (entry.manualPrice === null || Number.isFinite(entry.manualPrice) && entry.manualPrice >= 0) && typeof entry.item.name === 'string' && typeof entry.item.description === 'string' && typeof entry.item.id === 'string' && (entry.item.type === 'Magic' || entry.item.type === 'Common') && Array.isArray(entry.item.categories) && (entryPrice(entry, merchant.modifiers) === null || Number.isFinite(entryPrice(entry, merchant.modifiers)))))
+        return value.every((merchant: Merchant) => typeof merchant.id === 'string' && validModifiers(merchant.modifiers) && typeof merchant.name === 'string' && typeof merchant.location === 'string' && (merchant.alignment === undefined || typeof merchant.alignment === 'string') && (merchant.species === undefined || typeof merchant.species === 'string') && (merchant.race === undefined || typeof merchant.race === 'string') && isPortrait(merchant.photo) && Number.isFinite(merchant.cash) && merchant.cash >= 0 && (merchant.coins === undefined || COIN_UNITS.every((unit) => Number.isSafeInteger(merchant.coins?.[unit]) && merchant.coins![unit] >= 0) && coinsToGp(merchant.coins) === merchant.cash) && typeof merchant.showCash === 'boolean' && (merchant.showSellingPrices === undefined || typeof merchant.showSellingPrices === 'boolean') && typeof merchant.updatedAt === 'string' && validGeneration(merchant.generation) && Array.isArray(merchant.inventory) && merchant.inventory.every((entry) => typeof entry.id === 'string' && (entry.catalogSelection === undefined || entry.catalogSelection !== null && typeof entry.catalogSelection.familyId === 'string' && (entry.catalogSelection.groupId === undefined || typeof entry.catalogSelection.groupId === 'string') && (entry.catalogSelection.baseId === undefined || typeof entry.catalogSelection.baseId === 'string')) && validItem(entry.item) && typeof entry.custom === 'boolean' && Number.isSafeInteger(entry.quantity) && entry.quantity >= 0 && (entry.manualPrice === null || Number.isFinite(entry.manualPrice) && entry.manualPrice >= 0) && typeof entry.item.name === 'string' && typeof entry.item.description === 'string' && typeof entry.item.id === 'string' && (entry.item.type === 'Magic' || entry.item.type === 'Common') && Array.isArray(entry.item.categories) && (entryPrice(entry, merchant.modifiers) === null || Number.isFinite(entryPrice(entry, merchant.modifiers)))))
     } catch { return false }
 }

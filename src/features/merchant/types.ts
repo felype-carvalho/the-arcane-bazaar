@@ -7,6 +7,8 @@ export interface MerchantGenerationSettings {
     players: number
     mundaneCount: number
     variance: number
+    mundaneItemMax?: number
+    magicItemMax?: number
 }
 export interface MerchantInventoryEntry {
     catalogSelection?: { familyId: string; groupId?: string; baseId?: string }

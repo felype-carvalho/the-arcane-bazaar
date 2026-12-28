@@ -8,7 +8,7 @@ import { AlertDialog } from '@/components/ui/AlertDialog'
 import { Notification } from '@/components/ui/Notification'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Trans } from 'react-i18next'
-import { BookUser, Check, HandCoins, Store, Sparkles, Plus, Copy, Trash2, Share2, Pencil, Settings } from 'lucide-react'
+import { BookUser, Box, Check, HandCoins, MapPin, Store, Sparkles, Plus, Copy, Trash2, Share2, Pencil, Search, Settings } from 'lucide-react'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { useSettings } from '@/features/settings'
 import { getItems } from '@/features/catalog/api/catalog'
@@ -20,7 +20,7 @@ import { PricingModifierFields } from '@/features/catalog/components/pricing/Pri
 import type { Item } from '@/features/catalog/types'
 import nightMarketBackground from '../assets/night-market-medieval.png'
 import type { Merchant, MerchantInventoryEntry } from '../types'
-import { createMerchant, createEntry, customItem, entryPrice, generateInventory, publicSnapshot, SHOP_CATEGORIES, stockCash } from '../model/merchant'
+import { createMerchant, createEntry, customItem, DEFAULT_GENERATED_ITEM_MAX, entryPrice, generateInventory, publicSnapshot, SHOP_CATEGORIES, stockCash } from '../model/merchant'
 import { MerchantEditModal } from './MerchantEditModal'
 import { PortraitModal } from './PortraitModal'
 import { MerchantPortrait } from './MerchantPortrait'
@@ -43,13 +43,19 @@ const actionColors = {
     red: '',
 }
 const panel = 'rounded-lg border border-gold/30 bg-panel p-4 md:p-6'
+const generationQuantityFields = [
+    { key: 'variance', min: 0, max: 100, step: 'any' },
+    { key: 'magicItemMax', min: 1, max: Number.MAX_SAFE_INTEGER, step: 1 },
+    { key: 'mundaneItemMax', min: 1, max: Number.MAX_SAFE_INTEGER, step: 1 },
+] as const
+type GenerationQuantityField = typeof generationQuantityFields[number]
 
 type MerchantNotification = { type: 'itemAdded'; item: Item } | { type: 'linkCopied' }
 type MerchantAction = { type: 'deleteMerchant' | 'replaceStock' } | { type: 'removeItem' | 'removeModifier'; id: string }
 
 export function MerchantPage() {
     const settings = useSettings()
-    const { t, language, label } = useInterfaceTranslation()
+    const { t, language, label, number } = useInterfaceTranslation()
     const profile = settings.profiles.find((profile) => profile.id === settings.activeProfileId)
     const saved = profile?.merchants ?? EMPTY_MERCHANTS
     const merchants = saved
@@ -65,6 +71,7 @@ export function MerchantPage() {
     const [notification, setNotification] = useState<MerchantNotification & { revision: number }>()
     const [customDraft, setCustomDraft] = useState<{ entry: MerchantInventoryEntry; editing: boolean }>()
     const [generatorOpen, setGeneratorOpen] = useState(false)
+    const [generationInputs, setGenerationInputs] = useState<Partial<Record<GenerationQuantityField['key'], string>>>({})
     const [preview, setPreview] = useState<ReturnType<typeof generateInventory>>()
     const [confirmation, setConfirmation] = useState<{
         action: MerchantAction
@@ -77,6 +84,23 @@ export function MerchantPage() {
     const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'saveError'>('saved')
     const session = useSyncExternalStore(subscribeSession, sessionState)
     const merchant = merchants.find((merchant) => merchant.id === selected) ?? merchants[0]
+    const merchantListRef = useRef<HTMLDivElement>(null)
+    const newMerchantId = useRef<string>(undefined)
+    const searchQuery = search.toLocaleLowerCase()
+    const locationGroups = new Map<string, { location: string; entries: Merchant[] }>()
+    for (const entry of merchants) {
+        if (!`${entry.name} ${entry.location}`.toLocaleLowerCase().includes(searchQuery)) continue
+        const location = entry.location.trim()
+        const locationKey = location.toLocaleLowerCase()
+        const group = locationGroups.get(locationKey)
+        if (group) group.entries.push(entry)
+        else locationGroups.set(locationKey, { location, entries: [entry] })
+    }
+    const unassigned = locationGroups.get('')
+    if (unassigned) {
+        locationGroups.delete('')
+        locationGroups.set('', unassigned)
+    }
     const commonAdjustments = merchant && pricingAdjustments('Common', merchant.modifiers)
     const magicAdjustments = merchant && pricingAdjustments('Magic', merchant.modifiers)
     const previewCash = preview && merchant ? stockCash(preview.entries, merchant.modifiers) : 0
@@ -91,6 +115,7 @@ export function MerchantPage() {
         setCatalogOpen(false)
         setCustomDraft(undefined)
         setGeneratorOpen(false)
+        setGenerationInputs({})
         setPreview(undefined)
         setConfirmation(undefined)
     }, [merchant?.id, settings.activeProfileId])
@@ -99,6 +124,12 @@ export function MerchantPage() {
         const timer = setTimeout(() => setNotification(undefined), 3000)
         return () => clearTimeout(timer)
     }, [notification])
+    useEffect(() => {
+        const list = merchantListRef.current
+        if (!list || !merchant || merchant.id !== newMerchantId.current) return
+        newMerchantId.current = undefined
+        list.scrollTop = list.scrollHeight
+    }, [merchant])
     useEffect(() => {
         let active = true
         setCatalogStatus('loading')
@@ -172,9 +203,22 @@ export function MerchantPage() {
                 break
         }
     }
-    const add = () => { const next = createMerchant(); changeList([...merchants, next]); setSelected(next.id); setPreview(undefined) }
+    const add = () => {
+        const next = createMerchant()
+        newMerchantId.current = next.id
+        setSearch('')
+        changeList([...merchants, next])
+        setSelected(next.id)
+        setPreview(undefined)
+    }
     const available = applySourceSelection(items, settings.settings.selectedSources)
     const numeric = (value: string, min: number, max = Number.MAX_SAFE_INTEGER) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max
+    const validGenerationInput = (value: string, field: GenerationQuantityField) => numeric(value, field.min, field.max)
+        && (field.step === 'any' || Number.isSafeInteger(Number(value)))
+    const hasInvalidGenerationInput = generationQuantityFields.some((field) => {
+        const value = generationInputs[field.key]
+        return value !== undefined && !validGenerationInput(value, field)
+    })
     const showNotification = (next: MerchantNotification) => {
         setNotification((current) => ({ ...next, revision: (current?.revision ?? 0) + 1 }))
     }
@@ -201,33 +245,61 @@ export function MerchantPage() {
                     <h1 className="font-display text-3xl text-cream">{t('merchant.title')}</h1>
                     <p className="mt-2 max-w-2xl text-sm text-silver">{t('merchant.intro')}</p>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                <button className={`${actionButton} ${actionColors.green}`} onClick={add}>
-                    <Plus size={16} />{t('merchant.new')}</button>
                 <JoinShopTooltip buttonClassName={`${actionButton} ${actionColors.blue}`} />
-                </div>
             </header>
             <div className="mb-5 flex flex-wrap items-center gap-3">
                 <p role="status" className="text-sm text-silver">{t(`merchant.${saveStatus}`)}</p>{saveStatus === 'saveError' && <button className="secondary-button" onClick={() => changeList(merchants)}>{t('merchant.retry')}</button>}{message && <p role="status" className="text-sm text-gold">{message}</p>}</div>
             <div className="grid items-start gap-5 lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
-                <aside className={`${panel} ${merchant ? 'lg:row-span-3 xl:row-span-2 xl:self-stretch' : ''}`}>
-                    <input className="field w-full" aria-label={t('merchant.search')} placeholder={t('merchant.search')} value={search} onChange={(event) => setSearch(event.target.value)} />
-                    <ul className="mt-4 space-y-2">{merchants.filter((entry) => `${entry.name} ${entry.location}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((entry) => <li key={entry.id}>
-                        <button className={`flex w-full items-center gap-3 rounded border p-3 text-left ${selected === entry.id ? 'border-gold/60 bg-gold/10 text-gold' : 'border-border text-muted'}`} aria-pressed={selected === entry.id} onClick={() => { setSelected(entry.id); setPreview(undefined) }}>
-                            <MerchantPortrait photo={entry.photo} alt="" className="h-10 w-10 shrink-0 rounded" />
-                            <span className="min-w-0">
-                                <span className="block break-words font-sans font-bold">{entry.name || t('merchant.unnamed')}</span>
-                                <span className="block break-words text-xs">{entry.location && entry.location + ' ? '}{t('merchant.itemCount', { count: entry.inventory.length })}</span>
-                            </span>
+                <aside aria-labelledby="merchant-selector-title" className={`min-w-0 rounded-lg border border-gold/50 bg-panel p-4 ${merchant ? 'lg:row-span-3 xl:row-span-2' : ''}`}>
+                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1">
+                        <h2 id="merchant-selector-title" className="col-start-2 wrap-anywhere text-center font-display text-xl leading-tight text-cream">{t('merchant.selectorTitle')}</h2>
+                        <button type="button" className="grid size-9 shrink-0 place-items-center rounded border border-gold/50 text-gold hover:bg-gold/10 focus-visible:outline-2 focus-visible:outline-gold" aria-label={t('merchant.new')} title={t('merchant.new')} onClick={add}>
+                            <Plus size={19} aria-hidden="true" />
                         </button>
-                    </li>)}</ul>
+                    </div>
+                    <div className="mx-auto my-3 flex w-3/4 items-center gap-1.5" aria-hidden="true">
+                        <span className="h-px flex-1 bg-linear-to-r from-transparent to-gold/70" />
+                        <span className="size-1.5 rotate-45 border border-gold" />
+                        <span className="h-px flex-1 bg-linear-to-l from-transparent to-gold/70" />
+                    </div>
+                    <div className="relative">
+                        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gold" aria-hidden="true" />
+                        <input className="field search-field w-full" type="search" aria-label={t('merchant.selectorSearch')} placeholder={t('merchant.selectorSearch')} value={search} onChange={(event) => setSearch(event.target.value)} />
+                    </div>
+                    {merchant && (locationGroups.size > 0 ? <div ref={merchantListRef} className="mt-4 max-h-96 space-y-4 overflow-y-auto p-1">
+                        {[...locationGroups].map(([locationKey, { location, entries }]) => <section key={locationKey}>
+                            <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-cream">
+                                <MapPin size={17} className="shrink-0" aria-hidden="true" />
+                                <span className="min-w-0 wrap-anywhere">{location || t('merchant.selectorNoLocation')}</span>
+                                <span className="h-px min-w-3 flex-1 bg-gold/50" aria-hidden="true" />
+                            </h3>
+                            <ul className="space-y-1.5">
+                                {entries.map((entry) => {
+                                    const isSelected = merchant.id === entry.id
+                                    return <li key={entry.id}>
+                                        <button type="button" className={`flex w-full items-center gap-2 rounded-lg border px-2 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-gold ${isSelected ? 'border-gold/80 bg-gold/10 hover:bg-gold/15' : 'border-border bg-surface/60 hover:border-gold/50'}`} aria-pressed={isSelected} onClick={() => { setSelected(entry.id); setPreview(undefined) }}>
+                                            <MerchantPortrait photo={entry.photo} alt="" className="size-10 shrink-0 rounded-full ring-1 ring-gold/50" />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block wrap-anywhere font-display text-sm font-bold text-cream">{entry.name || t('merchant.unnamed')}</span>
+                                                <span className="mt-1 flex items-center gap-1.5 text-xs text-silver">
+                                                    <Box size={13} className="shrink-0 text-gold" aria-hidden="true" />
+                                                    {t('merchant.itemCount', { count: entry.inventory.length })}
+                                                </span>
+                                            </span>
+                                            {isSelected && <span className="grid size-5 shrink-0 place-items-center rounded-full bg-gold text-panel" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
+                                        </button>
+                                    </li>
+                                })}
+                            </ul>
+                        </section>)}
+                    </div> : <p role="status" className="mt-4 text-sm text-muted">{t('merchant.selectorNoResults')}</p>)}
                 </aside>
                 {!merchant ? <section className={`${panel} grid min-h-64 place-items-center text-muted xl:col-span-2`}>
                     <p>{t('merchant.empty')}</p>
                 </section> : <div className="contents">
                     <section className={`${panel} min-w-0 xl:row-span-2 xl:self-stretch`}>
                         <div className="mb-4 flex items-center justify-between gap-2">
-                            <h2 className="flex items-center gap-2 font-display text-xl text-gold">
+                            <h2 className="flex items-center gap-2 font-display text-xl text-cream">
                                 <BookUser size={19} className="shrink-0" aria-hidden="true" />{t('merchant.information')}
                             </h2>
                             <button className="icon-button shrink-0" aria-haspopup="dialog" aria-label={t('merchant.settings')} title={t('merchant.settings')} onClick={() => setSettingsOpen(true)}><Settings size={18} /></button>
@@ -245,7 +317,7 @@ export function MerchantPage() {
                             </dl>
                         </div>
                         <div className="mt-4 flex flex-wrap gap-3">
-                            <button className={`${actionButton} ${actionColors.purple}`} onClick={() => { setPreview(undefined); setGeneratorOpen(true) }}><Sparkles size={16} className="mr-2 inline" />{t('merchant.generateStock')}</button>
+                            <button className={`${actionButton} ${actionColors.purple}`} onClick={() => { setPreview(undefined); setGenerationInputs({}); setGeneratorOpen(true) }}><Sparkles size={16} className="mr-2 inline" />{t('merchant.generateStock')}</button>
                             <button className={`${actionButton} ${actionColors.blue}`} onClick={() => { const copy = structuredClone(merchant); copy.id = crypto.randomUUID(); copy.inventory.forEach((entry) => entry.id = crypto.randomUUID()); changeList([...merchants, copy]); setSelected(copy.id) }}>
                                 <Copy size={14} className="mr-2 inline" />{t('merchant.duplicate')}</button>
                             <button type="button" className={`${actionButton} ${actionColors.yellow}`} aria-label={t('merchant.edit')} title={t('merchant.edit')} aria-haspopup="dialog" onClick={() => setEditOpen(true)}>
@@ -256,8 +328,8 @@ export function MerchantPage() {
                             </button>
                         </div>
                         <section className="mt-4" aria-labelledby="merchant-market-modifiers">
-                            <div className="mb-2 flex items-center gap-1">
-                                <h3 id="merchant-market-modifiers" className="font-display text-sm text-gold">{t('merchant.marketModifiers')}</h3>
+                            <div className="mb-2 flex items-center gap-1 text-cream [&_button]:text-cream">
+                                <h3 id="merchant-market-modifiers" className="font-display text-sm">{t('merchant.marketModifiers')}</h3>
                                 <PricingHelp />
                             </div>
                             {commonAdjustments && magicAdjustments && (
@@ -267,14 +339,34 @@ export function MerchantPage() {
                     </section>
                     {generatorOpen && !preview && <ModalDialog title={t('merchant.generator')} titleId="merchant-generator-title" eyebrow={t('merchant.title')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => { setGeneratorOpen(false); setPreview(undefined) }}>
                         <section className={panel}>
-                            <h3 className="font-display text-lg text-gold">{t('merchant.generationFilters')}</h3>
+                            <h3 className="font-display text-lg text-cream">{t('merchant.generationFilters')}</h3>
                             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 <label className="text-sm text-muted">{t('merchant.shop')}<select className="field mt-1 w-full" value={merchant.generation.shopType} onChange={(event) => { setPreview(undefined); change({ generation: { ...merchant.generation, shopType: event.target.value } }) }}>{Object.keys(SHOP_CATEGORIES).map((key) => <option key={key} value={key}>{t(`merchant.shop.${key}` as 'merchant.shop.general')}</option>)}</select>
-                                </label>{(['level', 'players', 'mundaneCount', 'variance'] as const).map((key) => <label key={key} className="text-sm text-muted">{t(key === 'mundaneCount' ? 'merchant.mundane' : `merchant.${key}`)}<input className="field mt-1 w-full" type="number" min={key === 'mundaneCount' || key === 'variance' ? 0 : 1} max={key === 'level' ? 20 : key === 'variance' ? 100 : undefined} step={key === 'variance' ? 'any' : 1} value={merchant.generation[key]} onChange={(event) => { const number = Number(event.target.value); if (numeric(event.target.value, key === 'mundaneCount' || key === 'variance' ? 0 : 1, key === 'level' ? 20 : key === 'variance' ? 100 : Number.MAX_SAFE_INTEGER) && (key === 'variance' || Number.isSafeInteger(number))) { setPreview(undefined); change({ generation: { ...merchant.generation, [key]: number } }) } }} />
-                                </label>)}</div>
+                                </label>{(['level', 'players', 'mundaneCount'] as const).map((key) => <label key={key} className="text-sm text-muted">{t(key === 'mundaneCount' ? 'merchant.mundane' : `merchant.${key}`)}<input className="field mt-1 w-full" type="number" min={key === 'mundaneCount' ? 0 : 1} max={key === 'level' ? 20 : undefined} step={1} value={merchant.generation[key]} onChange={(event) => { const next = Number(event.target.value); if (numeric(event.target.value, key === 'mundaneCount' ? 0 : 1, key === 'level' ? 20 : Number.MAX_SAFE_INTEGER) && Number.isSafeInteger(next)) { setPreview(undefined); change({ generation: { ...merchant.generation, [key]: next } }) } }} />
+                                </label>)}
+                                {generationQuantityFields.map((field) => {
+                                    const { key, min, max, step } = field
+                                    const inputId = `merchant-generation-${key}`
+                                    const savedValue = merchant.generation[key] ?? DEFAULT_GENERATED_ITEM_MAX
+                                    const draft = generationInputs[key]
+                                    const invalid = draft !== undefined && !validGenerationInput(draft, field)
+                                    return <div key={key}>
+                                        <label htmlFor={inputId} className="text-sm text-muted">{t(`merchant.${key}`)}</label>
+                                        <input id={inputId} className="field mt-1 w-full" type="number" min={min} max={max} step={step} aria-describedby={key === 'variance' ? 'merchant-variance-hint' : undefined} aria-invalid={invalid || undefined} value={draft ?? savedValue} onChange={(event) => {
+                                            const value = event.target.value
+                                            const next = Number(value)
+                                            setGenerationInputs((current) => ({ ...current, [key]: value }))
+                                            if (validGenerationInput(value, field) && next !== savedValue) {
+                                                change({ generation: { ...merchant.generation, [key]: next } })
+                                            }
+                                        }} />
+                                        {key === 'variance' && <p id="merchant-variance-hint" className="mt-1 text-xs text-muted">{t('merchant.varianceHint')}</p>}
+                                    </div>
+                                })}
+                            </div>
 
                             <div className="mt-5 flex flex-wrap gap-3">
-                                <button disabled={catalogStatus !== 'ready'} className={`${actionButton} ${actionColors.yellow}`} onClick={() => setPreview(generateInventory(available, merchant.generation))}>{t('merchant.preview')}</button>
+                                <button disabled={catalogStatus !== 'ready' || hasInvalidGenerationInput} className={`${actionButton} ${actionColors.yellow}`} onClick={() => setPreview(generateInventory(available, merchant.generation))}>{t('merchant.preview')}</button>
                                 <button className={`${actionButton} ${actionColors.red}`} onClick={() => setGeneratorOpen(false)}>{t('merchant.cancel')}</button>
                             </div>
                         </section>
@@ -284,6 +376,11 @@ export function MerchantPage() {
                     {preview && <ModalDialog inactive={pendingAction?.type === 'replaceStock' && Boolean(confirmationMessage)} title={t('merchant.previewTitle')} titleId="merchant-preview-title" eyebrow={t('merchant.generator')} icon={<Sparkles size={20} />} dialogWidth="min(1100px, 100%)" onClose={() => setPreview(undefined)} bodyClassName="flex min-h-0 flex-col">
                         <div className="min-h-0 overflow-y-auto px-6 pb-4">
                             <p className="my-3 text-sm text-muted">{t('merchant.previewHint')}</p>
+                            <p className="mb-2 text-sm text-silver">{t('merchant.variancePreview', {
+                                variance: number(merchant.generation.variance),
+                                mundane: number(preview.targets.mundane),
+                                magic: number(preview.targets.magic),
+                            })}</p>
                             <p className="text-sm">
                                 {preview.entries.reduce((sum, entry) => sum + entry.quantity, 0)} {t('merchant.quantity')} · {t('merchant.cash')}: <CurrencyDisplay valueGp={previewCash} />
                             </p>
@@ -302,8 +399,8 @@ export function MerchantPage() {
                         </footer>
                     </ModalDialog>}
                     <section className={`${panel} min-w-0 xl:self-stretch`}>
-                        <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-gold">
-                            <Share2 size={19} />{t('merchant.share')}</h2>
+                        <h2 className="mb-3 flex items-center gap-2 font-display text-xl text-cream">
+                            <Share2 size={19} className="shrink-0" aria-hidden="true" />{t('merchant.share')}</h2>
                         <p className="mb-4 text-sm text-muted">{t('merchant.sessionHint')}</p>{session.code && sessionMerchant() === merchant.id ? <div className="space-y-3">
                             <p role="status" className="grid gap-1">
                                 <span className="flex items-center gap-2">
@@ -320,7 +417,7 @@ export function MerchantPage() {
                         </div> : <button disabled={dirty || saveStatus !== 'saved'} className={`${actionButton} ${actionColors.purple}`} onClick={() => { void startSession(merchant.id, publicSnapshot(merchant, language)).catch(() => setMessage(t('merchant.offline'))) }}>{t('merchant.share')}</button>}</section>
                     <section className={`${panel} min-w-0 xl:self-stretch`}>
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <h2 className="flex items-center gap-2 font-display text-xl text-gold">
+                            <h2 className="flex items-center gap-2 font-display text-xl text-cream">
                                 <HandCoins size={19} className="shrink-0" aria-hidden="true" />{t('merchant.cash')}
                             </h2>
 
@@ -343,7 +440,7 @@ export function MerchantPage() {
                     </section>
                     <section className={`${panel} min-w-0 lg:col-span-full`}>
                         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                            <h2 className="flex items-center gap-2 font-display text-xl text-gold">
+                            <h2 className="flex items-center gap-2 font-display text-xl text-cream">
                                 <Store size={19} className="shrink-0" aria-hidden="true" />{t('merchant.inventory')}
                             </h2>
                             <div className="flex flex-wrap gap-2">

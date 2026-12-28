@@ -5,9 +5,47 @@ import { describe, it, expect, vi } from 'vitest'
 import { SettingsProvider, useSettings, type SettingsContextValue } from '@/features/settings'
 import { MerchantRoute } from '@/pages/merchant/MerchantRoute'
 import { createEntry, createMerchant, customItem } from '../model/merchant'
-vi.mock('@/features/catalog/api/catalog', () => ({ getItems: async () => [{ ...customItem('Rope'), source: 'PHB' }] }))
+vi.mock('@/features/catalog/api/catalog', () => ({ getItems: async () => [{ ...customItem('Rope'), source: 'PHB', category: 'Adventuring Gear', categories: ['Adventuring Gear'] }] }))
 
 describe('merchant editor', () => {
+    it('groups merchants by location, filters locations, and creates a merchant from the selector', async () => {
+        const user = userEvent.setup()
+        render(<MemoryRouter><SettingsProvider><MerchantRoute /></SettingsProvider></MemoryRouter>)
+        const selector = await screen.findByRole('complementary', { name: 'Merchants' }, { timeout: 10000 })
+        const add = within(selector).getByRole('button', { name: 'New merchant' })
+        expect(screen.getAllByRole('button', { name: 'New merchant' })).toEqual([add])
+        await user.click(add)
+        await user.click(screen.getByRole('button', { name: 'Edit merchant' }))
+        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Mira' } })
+        fireEvent.change(screen.getByRole('textbox', { name: 'Location' }), { target: { value: 'Old Harbor' } })
+        await user.click(screen.getByRole('button', { name: 'Save' }))
+        expect(within(selector).getByRole('heading', { name: 'Old Harbor' })).toBeInTheDocument()
+        expect(within(selector).queryByRole('heading', { name: 'No location' })).not.toBeInTheDocument()
+
+        const search = within(selector).getByRole('searchbox', { name: 'Search merchants' })
+        await user.type(search, 'Harbor')
+        expect(within(selector).getByRole('button', { name: /Mira/, pressed: true })).toBeInTheDocument()
+        await user.type(search, ' missing')
+        expect(within(selector).getByRole('status')).toHaveTextContent('No merchants match your search.')
+
+        add.focus()
+        await user.keyboard('{Enter}')
+        expect(search).toHaveValue('')
+        expect(within(selector).getByRole('button', { name: /Unnamed merchant/, pressed: true })).toBeInTheDocument()
+        expect(within(selector).getByRole('heading', { name: 'No location' })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Edit merchant' }))
+        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Borin' } })
+        fireEvent.change(screen.getByRole('textbox', { name: 'Location' }), { target: { value: ' old harbor ' } })
+        await user.click(screen.getByRole('button', { name: 'Save' }))
+        const locationGroup = within(selector).getByRole('heading', { name: 'Old Harbor' }).closest('section')!
+        expect(within(locationGroup).getAllByRole('listitem')).toHaveLength(2)
+        expect(within(selector).queryByRole('heading', { name: 'Current selection' })).not.toBeInTheDocument()
+        await user.click(within(selector).getByRole('button', { name: /Mira/, pressed: false }))
+        expect(within(locationGroup).getByRole('button', { name: /Mira/, pressed: true })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Edit merchant' }))
+        expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Mira')
+    }, 30000)
+
     it('persists a custom inventory and identity across reloads and preserves zero prices', async () => {
         const user = userEvent.setup()
         const tree = () => <MemoryRouter><SettingsProvider><MerchantRoute /></SettingsProvider></MemoryRouter>
@@ -66,8 +104,35 @@ describe('merchant editor', () => {
         expect(within(generator).getByRole('heading', { name: 'Generation filters' })).toBeInTheDocument()
         const previewButton = within(generator).getByRole('button', { name: 'Preview generation' })
         await waitFor(() => expect(previewButton).toBeEnabled())
-        await user.click(previewButton)
+        const variance = within(generator).getByRole('spinbutton', { name: 'Quantity variance (%)' })
+        await user.clear(variance)
+        expect(variance).toHaveValue(null)
+        expect(previewButton).toBeDisabled()
+        await user.type(variance, '101')
+        expect(variance).toBeInvalid()
+        expect(previewButton).toBeDisabled()
+        await user.clear(variance)
+        await user.type(variance, '0')
+        expect(variance).toHaveValue(0)
+        const magicItemMax = within(generator).getByRole('spinbutton', { name: 'Maximum units per magic item' })
+        const mundaneItemMax = within(generator).getByRole('spinbutton', { name: 'Maximum units per mundane item' })
+        expect(magicItemMax).toHaveValue(3)
+        expect(mundaneItemMax).toHaveValue(3)
+        await user.clear(magicItemMax)
+        expect(previewButton).toBeDisabled()
+        await user.type(magicItemMax, '1')
+        await user.clear(mundaneItemMax)
+        await user.type(mundaneItemMax, '5')
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+        try {
+            fireEvent.click(previewButton)
+        } finally {
+            random.mockRestore()
+        }
         const preview = screen.getByRole('dialog', { name: 'Generated stock preview' })
+        expect(preview).toHaveTextContent('At 0% variance, the draw targeted 20 mundane item types and 11 magic item units.')
+        const rope = within(preview).getByRole('row', { name: /Rope/ })
+        expect(within(rope).getByRole('cell', { name: '3' })).toBeInTheDocument()
         expect(generator).not.toBeInTheDocument()
         expect(within(preview).getByRole('columnheader', { name: 'Calculated price (Buy/Sell)' })).toBeInTheDocument()
         const replace = within(preview).getByRole('button', { name: 'Replace inventory and cash' })

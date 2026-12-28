@@ -26,7 +26,7 @@ describe('merchant generation', () => {
     })
 
     it.each([1, 4, 5, 10, 11, 16, 17, 20])('uses the exact stock table at level %s without variance', (level) => {
-        const settings = { ...createMerchant().generation, shopType: 'arts', level, variance: 0, mundaneCount: 0 }
+        const settings = { ...createMerchant().generation, shopType: 'arts', level, variance: 0, mundaneCount: 0, magicItemMax: 30 }
         const input = candidates()
         const before = JSON.stringify(input)
         const result = generateInventory(input, settings, () => 0.5)
@@ -36,25 +36,72 @@ describe('merchant generation', () => {
         expect(JSON.stringify(input)).toBe(before)
     })
     it('keeps four and five players equal and increases stock above five', () => {
-        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 0, mundaneCount: 0 }
+        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 0, mundaneCount: 0, magicItemMax: 30 }
         const count = (players: number) => generateInventory(candidates(), { ...settings, players }, () => 0.5).entries.reduce((sum, entry) => sum + entry.quantity, 0)
         expect(count(4)).toBe(count(5))
         expect(count(6)).toBeGreaterThan(count(5))
     })
     it('preserves zero rarities and applies both variance extremes', () => {
-        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 100, mundaneCount: 0 }
+        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 100, mundaneCount: 0, magicItemMax: 30 }
         expect(generateInventory(candidates(), settings, () => 0).entries).toEqual([])
         const result = generateInventory(candidates(), settings, () => 0.99999)
         expect(result.entries.map((entry) => entry.quantity)).toEqual([12, 8, 2])
         expect(result.entries.some((entry) => entry.item.rarity === 'Legendary')).toBe(false)
     })
-    it('reports missing candidates and only repeats magical units', () => {
+    it('reports missing mundane types separately from the number of units drawn', () => {
         const mundane = { ...customItem('Hammer'), category: 'Instrument' as const, categories: ['Instrument' as const] }
         const result = generateInventory([mundane], { ...createMerchant().generation, shopType: 'arts', variance: 0 }, () => 0.5)
         expect(result.entries).toHaveLength(1)
-        expect(result.entries[0].quantity).toBe(1)
+        expect(result.entries[0].quantity).toBe(2)
         expect(result.shortages).toContain('Common: 19')
         expect(result.shortages).toContain('Rare: 1')
+    })
+
+    it('reports the drawn quantity targets even when a small item pool cannot fill them', () => {
+        const mundane = { ...customItem('Hammer'), category: 'Instrument' as const, categories: ['Instrument' as const] }
+        const settings = { ...createMerchant().generation, shopType: 'arts' }
+        const fixed = generateInventory([mundane], { ...settings, variance: 0 }, () => 0.99)
+        const varied = generateInventory([mundane], { ...settings, variance: 100 }, () => 0.99)
+        expect(fixed.targets).toEqual({ mundane: 20, magic: 11 })
+        expect(varied.targets).toEqual({ mundane: 40, magic: 22 })
+        expect(fixed.entries.map((entry) => entry.quantity)).toEqual([3])
+        expect(varied.entries.map((entry) => entry.quantity)).toEqual([3])
+    })
+
+    it('draws multiple units per item even when enough distinct items are available', () => {
+        const mundane = Array.from({ length: 3 }, (_, index) => ({ ...customItem(`Instrument ${index}`), category: 'Instrument' as const, categories: ['Instrument' as const] }))
+        const magic = Array.from({ length: 12 }, (_, index) => ({ ...customItem(`Magic instrument ${index}`), type: 'Magic' as const, rarity: 'Common' as const, category: 'Instrument' as const, categories: ['Instrument' as const] }))
+        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 0, mundaneCount: 3 }
+        const result = generateInventory([...mundane, ...magic], settings, () => 0.8)
+        const mundaneEntries = result.entries.filter(({ item }) => item.type === 'Common')
+        const magicEntries = result.entries.filter(({ item }) => item.type === 'Magic')
+        expect(mundaneEntries.map(({ quantity }) => quantity)).toEqual([3, 3, 3])
+        expect(magicEntries.map(({ quantity }) => quantity)).toEqual([3, 3])
+        expect(new Set(result.entries.map(({ item }) => item.id)).size).toBe(result.entries.length)
+    })
+
+    it('applies independent item limits and reports magic units that exceed available capacity', () => {
+        const mundane = { ...customItem('Lute'), category: 'Instrument' as const, categories: ['Instrument' as const] }
+        const [magic] = candidates()
+        const settings = { ...createMerchant().generation, shopType: 'arts', variance: 0, mundaneCount: 1, mundaneItemMax: 5, magicItemMax: 2 }
+        const result = generateInventory([mundane, magic], settings, () => 0.8)
+        expect(result.entries.map(({ quantity }) => quantity)).toEqual([5, 2])
+        expect(result.shortages).toContain('Common: 4')
+        expect(result.targets).toEqual({ mundane: 1, magic: 11 })
+    })
+
+    it('keeps legacy generation settings valid and round-trips configured limits', () => {
+        const merchant = createMerchant()
+        merchant.generation = { shopType: 'arts', level: 1, players: 5, mundaneCount: 0, variance: 0 }
+        expect(isMerchantList([merchant])).toBe(true)
+        expect(generateInventory(candidates(), merchant.generation, () => 0.99).entries.map(({ quantity }) => quantity)).toEqual([3, 3, 1])
+
+        merchant.generation = { ...merchant.generation, magicItemMax: 5, mundaneItemMax: 2 }
+        const state = createDefaultProfileState()
+        state.profiles[0].merchants = [merchant]
+        expect(parseSettingsBackup(serializeSettingsBackup(state))).toEqual(state)
+        merchant.generation.magicItemMax = 0
+        expect(isMerchantList([merchant])).toBe(false)
     })
     it('resolves family versions before classifying rarity and price', () => {
         const resolved = candidates()[2]
