@@ -4,17 +4,15 @@ import { ChevronDown, Search, X } from 'lucide-react'
 import { CATEGORY_ICONS } from '../../model/items/categories'
 import type { /* Availability, */ Category, ItemFilters, ItemType, Rarity } from '../../types'
 import { TypeMark } from '../item/ItemBadges'
-import { formatSourceLabel, SourceChip } from '../item/SourceChip'
-import { normalizeSource } from '../../model/sources'
 import { RarityFilterSection } from './RarityFilterSection'
+import { SourceFilterSection } from './SourceFilterSection'
 
 const TYPES: ItemType[] = ['Magic', 'Common']
 // const AVAILABILITIES: Availability[] = ['Available', 'Limited', 'Unavailable']
 
-export type FilterGroup = Exclude<keyof ItemFilters, 'search'>
+export type FilterGroup = Exclude<keyof ItemFilters, 'search' | 'noSourcesSelected'>
 
-interface FilterPanelProps {
-    layout?: 'catalog' | 'merchant'
+interface FilterPanelControls {
     filters: ItemFilters
     availableRarities: readonly Rarity[]
     availableCategories: readonly Category[]
@@ -28,7 +26,12 @@ interface FilterPanelProps {
     onClose?: () => void
 }
 
-export function FilterPanel({ layout = 'catalog', filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onClear, onClose }: FilterPanelProps) {
+type FilterPanelProps = FilterPanelControls & (
+    | { layout?: 'catalog'; onSetAllSources: (selected: boolean) => void }
+    | { layout: 'merchant'; onSetAllSources?: never }
+)
+
+export function FilterPanel({ layout = 'catalog', filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onSetAllSources, onClear, onClose }: FilterPanelProps) {
     const { t } = useInterfaceTranslation()
     const merchantLayout = layout === 'merchant'
     const categorySection = <CategoryFilterSection key="category" options={availableCategories} selected={filters.categories} onSelect={onCategorySelect} itemType={filters.types[0] ?? 'Common'} />
@@ -55,7 +58,7 @@ export function FilterPanel({ layout = 'catalog', filters, availableRarities, av
                 <FilterGroupSection title={t("filters.type")} group="types" options={TYPES} selected={filters.types} onToggle={onToggle} onSingleSelect={(value) => onTypeSelect(value as ItemType)} selectionMode="single" showTypeMarks defaultOpen />
                 <div className={merchantLayout ? "grid gap-x-6 md:grid-cols-2" : "contents"}>
                     {merchantLayout ? [categorySection, raritySection] : [raritySection, categorySection]}
-                    <SourceFilterSection options={availableSources} selected={filters.sources} onSelect={onSourceSelect} defaultOpen={merchantLayout} />
+                    <SourceFilterSection options={availableSources} selected={filters.sources} noSourcesSelected={filters.noSourcesSelected} onSelect={onSourceSelect} onSetAll={onSetAllSources} />
                     {/* <FilterGroupSection title="Availability" group="availabilities" options={AVAILABILITIES} selected={filters.availabilities} onToggle={onToggle} /> */}
                 </div>
             </div>
@@ -65,45 +68,6 @@ export function FilterPanel({ layout = 'catalog', filters, availableRarities, av
                     <X size={14} /> {t("filters.clearAll")}</button>
             </div>
         </aside>
-    )
-}
-
-function SourceFilterSection({ options, selected, onSelect, defaultOpen = false }: {
-    options: readonly string[]
-    selected: readonly string[]
-    onSelect: (value: string) => void
-    defaultOpen?: boolean
-}) {
-    const { t } = useInterfaceTranslation()
-    const [isOpen, setIsOpen] = useState(defaultOpen)
-    const instanceId = useId()
-    const optionsId = `filter-sources-${instanceId}-options`
-    const selectedSources = new Set(selected.map(normalizeSource))
-    const sortedSources = [...options].sort((left, right) =>
-        formatSourceLabel(left).localeCompare(formatSourceLabel(right), 'en-US', { sensitivity: 'base' })
-        || left.localeCompare(right, 'en-US'))
-
-    return (
-        <fieldset className="mt-5 border-b border-border/70 pb-4 last:border-b-0">
-            <legend className="w-full">
-                <button
-                    type="button"
-                    className="flex w-full items-center justify-between font-display text-[12px] uppercase tracking-[0.14em] text-gold"
-                    aria-expanded={isOpen}
-                    aria-controls={optionsId}
-                    onClick={() => setIsOpen((current) => !current)}
-                >
-                    {t("filters.source")}<ChevronDown size={12} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                </button>
-            </legend>
-            <div id={optionsId} className="mt-3 flex flex-wrap items-center gap-2" hidden={!isOpen}>
-                <button type="button" className="category-chip" aria-pressed={selected.length === 0} onClick={() => onSelect('All')}>
-                    {t("common.all")}</button>
-                {sortedSources.map((source) => (
-                    <SourceChip key={source} source={source} selected={selectedSources.has(normalizeSource(source))} onSelectedChange={() => onSelect(source)} />
-                ))}
-            </div>
-        </fieldset>
     )
 }
 

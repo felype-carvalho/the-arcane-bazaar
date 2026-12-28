@@ -107,6 +107,8 @@
     "filters.rarity": "Rarity",
     "filters.clearAll": "Clear all filters",
     "filters.source": "Source",
+    "filters.selectAllSources": "Select all",
+    "filters.clearAllSources": "Clear all",
     "filters.category": "Category",
     "variants.configuration": "Variant configuration",
     "variants.baseItem": "Base item",

@@ -118,6 +118,8 @@ export interface ItemFilters {
     categories: Category[]
     availabilities: Availability[]
     sources: string[]
+    /** An empty source list without this flag includes every available source. */
+    noSourcesSelected?: true
 }
 
 export type SortKey = 'name' | 'type' | 'category' | 'rarity' | 'price'

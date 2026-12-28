@@ -27,7 +27,8 @@ export function isKnownFilterSource(source: string): boolean {
 export function isValidCatalogFilters(value: unknown): value is ItemFilters {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
     const filters = value as Record<string, unknown>
-    return Object.keys(filters).length === FILTER_KEYS.length
+    const hasEmptySourceSelection = Object.hasOwn(filters, 'noSourcesSelected')
+    return Object.keys(filters).length === FILTER_KEYS.length + Number(hasEmptySourceSelection)
         && FILTER_KEYS.every((key) => Object.hasOwn(filters, key))
         && typeof filters.search === 'string'
         && allowedList(filters.types, ITEM_TYPES) && filters.types.length <= 1
@@ -35,6 +36,7 @@ export function isValidCatalogFilters(value: unknown): value is ItemFilters {
         && allowedList(filters.categories, CATEGORIES)
         && allowedList(filters.availabilities, AVAILABILITIES)
         && stringList(filters.sources) && filters.sources.every(isKnownFilterSource)
+        && (!hasEmptySourceSelection || (filters.noSourcesSelected === true && filters.sources.length === 0))
 }
 
 export function normalizeCatalogFilters(value: unknown): ItemFilters {
@@ -50,5 +52,8 @@ export function normalizeCatalogFilters(value: unknown): ItemFilters {
         sources: stringList(filters.sources)
             ? filters.sources.filter(isKnownFilterSource).map(normalizeSource)
             : [],
+        ...(filters.noSourcesSelected === true && Array.isArray(filters.sources) && filters.sources.length === 0
+            ? { noSourcesSelected: true as const }
+            : {}),
     }
 }

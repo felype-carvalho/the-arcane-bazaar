@@ -35,6 +35,8 @@ export function getAvailableFilterOptions(items: readonly Item[], type: ItemType
 }
 
 export function filterAndSortItems(items: Item[], filters: ItemFilters, sortKey: SortKey, direction: SortDirection, language = 'en-US'): Item[] {
+    if (filters.noSourcesSelected) return []
+
     const query = normalizeCatalogSearch(filters.search)
     const collator = new Intl.Collator(language)
     const compareNames = (left: Item, right: Item) => collator.compare(formatCatalogItemName(itemName(left, language)), formatCatalogItemName(itemName(right, language))) || left.id.localeCompare(right.id)

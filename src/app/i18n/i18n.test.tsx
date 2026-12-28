@@ -50,7 +50,7 @@ describe('interface language', () => {
         expect(labelKeys.Weapon).toBe('classification.category.weapon')
         i18n.addResource('en-US', 'translation', 'classification.category.weapon', 'Weapon equipment')
         try {
-            render(<FilterPanel filters={{ search: '', types: ['Magic'], rarities: [], categories: [], sources: [], availabilities: [] }} availableRarities={[]} availableCategories={['Weapon']} availableSources={[]} onSearch={vi.fn()} onTypeSelect={vi.fn()} onToggle={vi.fn()} onCategorySelect={vi.fn()} onSourceSelect={vi.fn()} onClear={vi.fn()} />)
+            render(<FilterPanel filters={{ search: '', types: ['Magic'], rarities: [], categories: [], sources: [], availabilities: [] }} availableRarities={[]} availableCategories={['Weapon']} availableSources={[]} onSearch={vi.fn()} onTypeSelect={vi.fn()} onToggle={vi.fn()} onCategorySelect={vi.fn()} onSourceSelect={vi.fn()} onSetAllSources={vi.fn()} onClear={vi.fn()} />)
             expect(screen.getByRole('button', { name: /Weapon equipment/ })).toBeInTheDocument()
             await act(() => changeLanguage('pt-BR'))
             expect(screen.getByRole('button', { name: /Arma/ })).toBeInTheDocument()
@@ -147,7 +147,7 @@ describe('interface language', () => {
     it('preserves filter values while translating their labels', async () => {
         const onTypeSelect = vi.fn()
         const filters: ItemFilters = { search: 'Sword', types: ['Magic'], rarities: ['Uncommon'], categories: ['Weapon'], sources: [], availabilities: [] }
-        render(<FilterPanel filters={filters} availableRarities={['Uncommon']} availableCategories={['Weapon']} availableSources={[]} onSearch={vi.fn()} onTypeSelect={onTypeSelect} onToggle={vi.fn()} onCategorySelect={vi.fn()} onSourceSelect={vi.fn()} onClear={vi.fn()} />)
+        render(<FilterPanel filters={filters} availableRarities={['Uncommon']} availableCategories={['Weapon']} availableSources={[]} onSearch={vi.fn()} onTypeSelect={onTypeSelect} onToggle={vi.fn()} onCategorySelect={vi.fn()} onSourceSelect={vi.fn()} onSetAllSources={vi.fn()} onClear={vi.fn()} />)
         await act(() => changeLanguage('pt-BR'))
         expect(screen.getByRole('textbox', { name: 'Buscar itens' })).toHaveValue('Sword')
         expect(screen.getByRole('radio', { name: /Mágico/ })).toBeChecked()

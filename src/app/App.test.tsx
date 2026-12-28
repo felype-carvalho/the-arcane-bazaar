@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { formatSourceTitle } from '@/features/catalog/components/item/SourceChip'
+import { getSourceName } from '@/features/catalog/model/sources'
 import App from './App'
 import { Catalog } from '@/features/catalog/components/Catalog'
 
@@ -129,6 +130,23 @@ describe('Arcane Bazaar app', () => {
         expect(screen.getByRole('link', { name: 'Catalog' })).toHaveAttribute('aria-current', 'page')
         expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current')
         expect(screen.getByRole('textbox', { name: 'Search items' })).toHaveValue('Rope')
+    })
+
+    it('restores an explicitly empty catalog source selection after reopening the app', async () => {
+        const user = userEvent.setup()
+        const firstRender = renderApp()
+        await screen.findByRole('table')
+        await user.click(screen.getByRole('button', { name: 'Source' }))
+        await user.click(screen.getByRole('button', { name: 'Clear all' }))
+        expect(screen.getByRole('heading', { name: 'No items found' })).toBeInTheDocument()
+
+        firstRender.unmount()
+        renderApp()
+        expect(await screen.findByRole('heading', { name: 'No items found' })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Source' }))
+        expect(screen.getByRole('button', { name: 'Clear all' })).toBeDisabled()
+        await user.click(screen.getByRole('button', { name: 'Select all' }))
+        expect(await screen.findByRole('table')).toBeInTheDocument()
     })
 
     it('opens Merchant as a dedicated route and restores catalog preferences', async () => {
@@ -545,12 +563,12 @@ describe('Arcane Bazaar app', () => {
         await user.click(screen.getByRole('button', { name: 'Open system menu' }))
         await user.click(screen.getByRole('menuitem', { name: 'Settings' }))
         await user.click(screen.getByRole('button', { name: 'Content Sources' }))
-        const dmgChip = screen.getByRole('button', { name: formatSourceTitle('DMG') })
-        await waitFor(() => expect(dmgChip).toBeEnabled())
-        await user.click(dmgChip)
+        const dmgCheckbox = within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('checkbox', { name: getSourceName('DMG') })
+        await waitFor(() => expect(dmgCheckbox).toBeEnabled())
+        await user.click(dmgCheckbox)
 
-        await waitFor(() => expect(dmgChip).toBeEnabled())
-        expect(dmgChip).toHaveAttribute('aria-pressed', 'false')
+        await waitFor(() => expect(dmgCheckbox).toBeEnabled())
+        expect(dmgCheckbox).not.toBeChecked()
         expect(screen.queryByRole('row', { name: /Bag of Holding/i })).not.toBeInTheDocument()
         expect(screen.getByRole('row', { name: /Modern Satchel/i })).toBeInTheDocument()
 
@@ -564,15 +582,15 @@ describe('Arcane Bazaar app', () => {
         await user.click(screen.getByRole('button', { name: 'Open system menu' }))
         await user.click(screen.getByRole('menuitem', { name: 'Settings' }))
         await user.click(screen.getByRole('button', { name: 'Content Sources' }))
-        const persistedChip = screen.getByRole('button', { name: formatSourceTitle('DMG') })
-        await waitFor(() => expect(persistedChip).toBeEnabled())
-        expect(persistedChip).toHaveAttribute('aria-pressed', 'false')
+        const persistedCheckbox = within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('checkbox', { name: getSourceName('DMG') })
+        await waitFor(() => expect(persistedCheckbox).toBeEnabled())
+        expect(persistedCheckbox).not.toBeChecked()
 
         await user.click(screen.getByRole('button', { name: 'Local Data' }))
         await user.click(screen.getByRole('button', { name: 'Reset local data' }))
         await user.click(within(screen.getByRole('dialog', { name: 'Reset local data?' })).getByRole('button', { name: 'Continue' }))
 
-        await waitFor(() => expect(persistedChip).toHaveAttribute('aria-pressed', 'true'))
+        await waitFor(() => expect(persistedCheckbox).toBeChecked())
         expect(screen.getByRole('radio', { name: 'Mundane' })).toBeChecked()
         await user.click(screen.getByRole('radio', { name: 'Magic' }))
         expect(await screen.findByRole('row', { name: /Bag of Holding/i })).toBeInTheDocument()

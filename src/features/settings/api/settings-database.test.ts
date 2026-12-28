@@ -54,7 +54,7 @@ describe('settings IndexedDB storage', () => {
         const custom = {
             ...initial.profiles[0], id: 'custom', name: 'Campaign',
             settings: { measurements: defaultMeasurements('en-US'), selectedSources: ['XDMG'] },
-            catalog: { ...initial.profiles[0].catalog, pageSize: 50, filters: { ...initial.profiles[0].catalog.filters, search: 'sword' } },
+            catalog: { ...initial.profiles[0].catalog, pageSize: 50, filters: { ...initial.profiles[0].catalog.filters, search: 'sword', noSourcesSelected: true as const } },
         }
         await first.saveProfiles!({ profiles: [...initial.profiles, custom], activeProfileId: custom.id })
         await first.close?.()
@@ -63,7 +63,8 @@ describe('settings IndexedDB storage', () => {
         const restored = await second.loadProfiles!()
         expect(restored.activeProfileId).toBe('custom')
         expect(restored.profiles[0].settings.selectedSources).toEqual(ALL_SOURCE_CODES)
-        expect(restored.profiles[1].catalog).toMatchObject({ pageSize: 50, filters: { search: 'sword' } })
+        expect(restored.profiles[0].catalog.filters).not.toHaveProperty('noSourcesSelected')
+        expect(restored.profiles[1].catalog).toMatchObject({ pageSize: 50, filters: { search: 'sword', sources: [], noSourcesSelected: true } })
         expect(await second.resetProfiles!()).toMatchObject({ activeProfileId: 'default', profiles: [{ name: 'Default' }] })
         expect((await second.loadProfiles!()).profiles).toHaveLength(1)
         await second.close?.()

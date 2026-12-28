@@ -5,6 +5,7 @@ import { getSourceName, normalizeSource } from '../../model/sources'
 
 interface StaticSourceChipProps {
     source: string
+    decorative?: boolean
     selected?: never
     disabled?: never
     onSelectedChange?: never
@@ -12,6 +13,7 @@ interface StaticSourceChipProps {
 
 interface SelectableSourceChipProps {
     source: string
+    decorative?: never
     selected: boolean
     disabled?: boolean
     onSelectedChange: (selected: boolean) => void
@@ -61,9 +63,14 @@ export function getSourceChipColors(source: string): CSSProperties {
 export function SourceChip(props: SourceChipProps) {
     const { t } = useInterfaceTranslation()
     const { source } = props
-    const title = t("item.sourceTitle", { name: getSourceName(source) ?? formatSourceLabel(source) })
     const content = formatSourceLabel(source)
     const style = getSourceChipColors(source)
+
+    if (props.decorative) {
+        return <span className="source-chip" style={style} aria-hidden="true">{content}</span>
+    }
+
+    const title = t("item.sourceTitle", { name: getSourceName(source) ?? content })
 
     if (typeof props.onSelectedChange === 'function') {
         return (

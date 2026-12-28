@@ -1,4 +1,4 @@
-import { SourceChip } from '@/features/catalog/components/item/SourceChip'
+import { SourceCheckboxRow } from '@/features/catalog/components/item/SourceCheckboxRow'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { MEASUREMENT_CATEGORIES } from '@/features/measurements/model/preferences'
 import type { MeasurementSystem } from '@/features/measurements/types'
@@ -75,7 +75,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
         })).filter(({ sources: groupedSources }) => groupedSources.length > 0)
 
         return (
-            <fieldset className="rounded-md border border-border bg-black/10 p-4">
+            <fieldset className="min-w-0 rounded-md border border-border bg-black/10 p-4">
                 <legend id={titleId} className="px-1 font-display text-sm text-cream">{edition}</legend>
                 <div className="flex flex-wrap items-center justify-end gap-3">
                     <span className="text-[10px] text-muted">{selectedCount}/{sources.length} {t("settings.selectedSources")}</span>
@@ -94,31 +94,29 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
                     >
                         {t("common.clear")}</button>
                 </div>
-                <div className="mt-4 grid gap-4">
+                <div className="@container mt-4 grid gap-4">
                     {populatedGroups.map(({ group, sources: groupedSources }) => {
                         const groupTitleId = `${titleId}-${group}`
 
                         return (
-                            <div key={group} role="group" aria-labelledby={groupTitleId}>
+                            <div key={group} role="group" aria-labelledby={groupTitleId} className="min-w-0">
                                 <h4 id={groupTitleId} className="mb-2 text-[10px] uppercase tracking-[0.12em] text-muted">
                                     {label(SOURCE_GROUP_LABELS[group])}
                                 </h4>
-                                <div className="flex flex-wrap gap-2">
-                                    {groupedSources.map(({ source }) => {
-                                        const selected = selectedSources.has(normalizeSource(source))
-                                        return (
-                                            <SourceChip
-                                                key={source}
-                                                source={source}
-                                                selected={selected}
-                                                disabled={sourceSelectionDisabled}
-                                                onSelectedChange={(enabled) => {
-                                                    setSuccessMessage('')
-                                                    void setSourceEnabled(source, enabled)
-                                                }}
-                                            />
-                                        )
-                                    })}
+                                <div className="grid grid-cols-1 gap-x-2 gap-y-1 @min-[400px]:grid-cols-2 @min-[600px]:grid-cols-3">
+                                    {groupedSources.map(({ source, name }) => (
+                                        <SourceCheckboxRow
+                                            key={source}
+                                            source={source}
+                                            name={name}
+                                            checked={selectedSources.has(normalizeSource(source))}
+                                            disabled={sourceSelectionDisabled}
+                                            onChange={(enabled) => {
+                                                setSuccessMessage('')
+                                                void setSourceEnabled(source, enabled)
+                                            }}
+                                        />
+                                    ))}
                                 </div>
                             </div>
                         )

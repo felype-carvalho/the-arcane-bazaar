@@ -11,12 +11,22 @@ describe('settings backup', () => {
             id: 'campaign',
             name: 'Campaign',
             settings: { measurements: defaultMeasurements('en-US'), selectedSources: ['DMG'] },
-            catalog: { ...state.profiles[0].catalog, pageSize: 50, filters: { ...state.profiles[0].catalog.filters, search: 'sword' } },
+            catalog: { ...state.profiles[0].catalog, pageSize: 50, filters: { ...state.profiles[0].catalog.filters, search: 'sword', noSourcesSelected: true as const } },
         }
         state.profiles.push(campaign)
         state.activeProfileId = campaign.id
 
         expect(parseSettingsBackup(serializeSettingsBackup(state))).toEqual(state)
+    })
+
+    it('accepts older backups with implicit all sources and rejects an explicit empty selection with selected codes', () => {
+        const state = createDefaultProfileState()
+        const legacy = { version: 2, data: state }
+        expect(parseSettingsBackup(JSON.stringify(legacy)).profiles[0].catalog.filters).toEqual(state.profiles[0].catalog.filters)
+
+        state.profiles[0].catalog.filters.noSourcesSelected = true
+        state.profiles[0].catalog.filters.sources = ['DMG']
+        expect(() => parseSettingsBackup(serializeSettingsBackup(state))).toThrow('invalid catalog filters')
     })
 
     it('accepts catalog source codes emitted by the catalog and normalizes historical casing', () => {

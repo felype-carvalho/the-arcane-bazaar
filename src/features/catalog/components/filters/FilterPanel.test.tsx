@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { EMPTY_FILTERS } from '../../model/filtering'
+import { getSourceName } from '../../model/sources'
 import { FilterPanel } from './FilterPanel'
 import i18n from '@/app/i18n'
 
@@ -21,6 +22,7 @@ describe('category filter visibility', () => {
             onToggle={vi.fn()}
             onCategorySelect={onCategorySelect}
             onSourceSelect={vi.fn()}
+            onSetAllSources={vi.fn()}
             onClear={vi.fn()}
         />)
         const categoryNames = (groupName: string) => within(screen.getByRole('group', { name: groupName }))
@@ -52,6 +54,7 @@ describe('category filter visibility', () => {
             onToggle: vi.fn(),
             onCategorySelect,
             onSourceSelect: vi.fn(),
+            onSetAllSources: vi.fn(),
             onClear: vi.fn(),
         }
         const { rerender } = render(
@@ -74,5 +77,82 @@ describe('category filter visibility', () => {
             <FilterPanel {...commonProps} filters={{ ...EMPTY_FILTERS, types: ['Magic'] }} availableCategories={['Armor', 'Cursed', 'Weapon']} />,
         )
         expect(screen.getByRole('button', { name: 'Category' })).toHaveAttribute('aria-expanded', 'false')
+    })
+})
+
+describe('catalog source filter layout', () => {
+    it('opens editions, collapses subsections and supports keyboard controls beside the decorative chips', async () => {
+        const user = userEvent.setup()
+        const onSourceSelect = vi.fn()
+        const sourceName = getSourceName('HAT-LMI')!
+        render(<FilterPanel
+            filters={{ ...EMPTY_FILTERS, sources: ['dmg'] }}
+            availableRarities={[]}
+            availableCategories={[]}
+            availableSources={['OGA', 'SCAG', 'HAT-LMI', 'PSZ', 'DMG', 'XDMG', 'TEST']}
+            onSearch={vi.fn()}
+            onTypeSelect={vi.fn()}
+            onToggle={vi.fn()}
+            onCategorySelect={vi.fn()}
+            onSourceSelect={onSourceSelect}
+            onSetAllSources={vi.fn()}
+            onClear={vi.fn()}
+        />)
+
+        await user.click(screen.getByRole('button', { name: 'Source' }))
+        const sourceFilter = screen.getByRole('group', { name: 'Source' })
+        const modern = within(sourceFilter).getByRole('group', { name: '5.5e' })
+        const legacy = within(sourceFilter).getByRole('group', { name: '5e' })
+        expect(modern).toAppearBefore(legacy)
+        const modernToggle = within(modern).getByRole('button', { name: '5.5e' })
+        const legacyToggle = within(legacy).getByRole('button', { name: '5e' })
+        expect(modernToggle).toHaveAttribute('aria-expanded', 'true')
+        expect(legacyToggle).toHaveAttribute('aria-expanded', 'true')
+        expect(within(legacy).getAllByRole('button', { expanded: false }).map((button) => button.textContent))
+            .toEqual(['Core', 'Setting', 'Setting Alt', 'Supplement', 'Supplement Alt'])
+        expect(within(modern).getAllByRole('group')).toHaveLength(1)
+        expect(within(legacy).queryByRole('checkbox')).not.toBeInTheDocument()
+        expect(within(sourceFilter).getByRole('checkbox', { name: 'TEST' })).toAppearAfter(legacy)
+
+        const supplement = within(legacy).getByRole('group', { name: 'Supplement' })
+        const supplementToggle = within(supplement).getByRole('button', { name: 'Supplement' })
+        supplementToggle.focus()
+        await user.keyboard('{Enter}')
+        expect(supplementToggle).toHaveAttribute('aria-expanded', 'true')
+        await user.click(legacyToggle)
+        expect(legacyToggle).toHaveAttribute('aria-expanded', 'false')
+        expect(within(legacy).queryByRole('button', { name: 'Supplement' })).not.toBeInTheDocument()
+        expect(modernToggle).toHaveAttribute('aria-expanded', 'true')
+        await user.click(legacyToggle)
+        expect(supplementToggle).toHaveAttribute('aria-expanded', 'true')
+        await user.click(within(legacy).getByRole('button', { name: 'Core' }))
+        expect(within(legacy).getByRole('checkbox', { name: getSourceName('DMG') })).toBeChecked()
+        const checkbox = within(supplement).getByRole('checkbox', { name: sourceName })
+        const name = within(supplement).getByText(sourceName)
+        const chip = within(supplement).getByText('HAT-LMI')
+        expect(checkbox).toAppearBefore(name)
+        expect(name).toAppearBefore(chip)
+        expect(name).toHaveAttribute('title', sourceName)
+        expect(chip).toHaveClass('source-chip')
+        expect(chip).toHaveAttribute('aria-hidden', 'true')
+        expect(chip).not.toHaveAttribute('tabindex')
+        await user.click(name)
+        expect(onSourceSelect).toHaveBeenCalledWith('HAT-LMI')
+        onSourceSelect.mockClear()
+        checkbox.focus()
+        await user.keyboard(' ')
+        expect(onSourceSelect).toHaveBeenCalledWith('HAT-LMI')
+
+        try {
+            await act(() => i18n.changeLanguage('pt-BR'))
+            expect(sourceFilter).toHaveAccessibleName('Fonte')
+            expect(within(sourceFilter).getByRole('button', { name: 'Selecionar tudo' })).toBeInTheDocument()
+            expect(within(sourceFilter).getByRole('button', { name: 'Limpar tudo' })).toBeInTheDocument()
+            expect(within(legacy).getAllByRole('group').map((group) => group.querySelector('legend')?.textContent))
+                .toEqual(['Básico', 'Cenário', 'Cenário Alternativo', 'Suplemento', 'Suplemento Alternativo'])
+            expect(checkbox).toHaveAccessibleName(sourceName)
+        } finally {
+            await act(() => i18n.changeLanguage('en-US'))
+        }
     })
 })

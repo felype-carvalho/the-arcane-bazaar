@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
-import { ALL_SOURCE_CODES, formatSourceTitle, SOURCE_GROUPS, SOURCES_BY_EDITION } from '@/features/catalog'
+import { ALL_SOURCE_CODES, SOURCE_GROUPS, SOURCES_BY_EDITION } from '@/features/catalog'
+import { getSourceName } from '@/features/catalog/model/sources'
 import type { AppSettings, SettingsStorage } from '../types'
 import { SettingsProvider } from '../model/SettingsProvider'
 import { SettingsModal } from './SettingsModal'
@@ -38,8 +39,8 @@ function renderModal(storage: SettingsStorage, openSources = true) {
     return view
 }
 
-function dmgChip() {
-    return screen.getByRole('button', { name: formatSourceTitle('DMG') })
+function dmgCheckbox() {
+    return screen.getByRole('checkbox', { name: getSourceName('DMG') })
 }
 
 describe('SettingsModal', () => {
@@ -225,7 +226,7 @@ describe('SettingsModal', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Content Sources' }))
 
-        await waitFor(() => expect(dmgChip()).toBeEnabled(), { timeout: 5000 })
+        await waitFor(() => expect(dmgCheckbox()).toBeEnabled(), { timeout: 5000 })
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
@@ -235,17 +236,17 @@ describe('SettingsModal', () => {
         renderModal(storage)
 
         const legacyGroup = screen.getByRole('group', { name: '5e' })
-        const sourceChip = within(legacyGroup).getByRole('button', { name: formatSourceTitle('DMG') })
-        await waitFor(() => expect(sourceChip).toBeEnabled())
-        expect(sourceChip).toHaveAttribute('aria-pressed', 'true')
+        const sourceCheckbox = within(legacyGroup).getByRole('checkbox', { name: getSourceName('DMG') })
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
+        expect(sourceCheckbox).toBeChecked()
 
-        await user.click(sourceChip)
+        await user.click(within(legacyGroup).getByText(getSourceName('DMG')!))
 
         await waitFor(() => expect(storage.save).toHaveBeenCalledWith({
             measurements: defaultMeasurements('en-US'),
             selectedSources: ALL_SOURCE_CODES.filter((source) => source !== 'DMG'),
         }))
-        expect(sourceChip).toHaveAttribute('aria-pressed', 'false')
+        expect(sourceCheckbox).not.toBeChecked()
     })
 
     it('separates each edition into ordered, accessible source subgroups', () => {
@@ -259,9 +260,11 @@ describe('SettingsModal', () => {
 
             for (const [index, group] of SOURCE_GROUPS.entries()) {
                 const subgroup = within(editionGroup).getByRole('group', { name: groupLabels[index] })
-                const source = SOURCES_BY_EDITION[edition].find((definition) => definition.group === group)
-                expect(source).toBeDefined()
-                expect(within(subgroup).getByRole('button', { name: formatSourceTitle(source!.source) })).toBeInTheDocument()
+                const sources = SOURCES_BY_EDITION[edition].filter((definition) => definition.group === group)
+                const checkboxes = within(subgroup).getAllByRole('checkbox')
+                expect(checkboxes).toHaveLength(sources.length)
+                expect(checkboxes.at(0)).toHaveAccessibleName(sources.at(0)?.name)
+                expect(checkboxes.at(-1)).toHaveAccessibleName(sources.at(-1)?.name)
             }
         }
     })
@@ -281,9 +284,13 @@ describe('SettingsModal', () => {
             selectedSources: ALL_SOURCE_CODES.filter((source) => !modernSources.has(source)),
         }))
         expect(within(modernGroup).getByText(`0/${SOURCES_BY_EDITION['5.5e'].length} selected`)).toBeInTheDocument()
+        const modernCheckbox = within(modernGroup).getByRole('checkbox', { name: getSourceName('XDMG') })
+        expect(modernCheckbox).not.toBeChecked()
+        expect(dmgCheckbox()).toBeChecked()
 
         await user.click(within(modernGroup).getByRole('button', { name: 'Select all' }))
         await waitFor(() => expect(storage.save).toHaveBeenLastCalledWith({ measurements: defaultMeasurements('en-US'), selectedSources: [...ALL_SOURCE_CODES] }))
+        expect(modernCheckbox).toBeChecked()
     })
 
     it('disables source controls while a setting is being persisted', async () => {
@@ -293,14 +300,14 @@ describe('SettingsModal', () => {
         storage.save = vi.fn(() => new Promise<void>((resolve) => { finishSave = resolve }))
         renderModal(storage)
 
-        const sourceChip = dmgChip()
-        await waitFor(() => expect(sourceChip).toBeEnabled())
-        await user.click(sourceChip)
+        const sourceCheckbox = dmgCheckbox()
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
+        await user.click(sourceCheckbox)
 
-        expect(sourceChip).toBeDisabled()
+        expect(sourceCheckbox).toBeDisabled()
         expect(screen.getByRole('status')).toHaveTextContent('Saving local settings...')
         finishSave?.()
-        await waitFor(() => expect(sourceChip).toBeEnabled())
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
     })
 
     it('rolls back a failed persisted change and reports the error', async () => {
@@ -309,11 +316,11 @@ describe('SettingsModal', () => {
         storage.save = vi.fn(async () => { throw new Error('quota exceeded') })
         renderModal(storage)
 
-        const sourceChip = dmgChip()
-        await waitFor(() => expect(sourceChip).toBeEnabled())
-        await user.click(sourceChip)
+        const sourceCheckbox = dmgCheckbox()
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
+        await user.click(sourceCheckbox)
 
-        await waitFor(() => expect(sourceChip).toHaveAttribute('aria-pressed', 'true'))
+        await waitFor(() => expect(sourceCheckbox).toBeChecked())
         expect(screen.getByRole('alert')).toHaveTextContent('quota exceeded')
     })
 
@@ -323,13 +330,13 @@ describe('SettingsModal', () => {
         storage.load = vi.fn(async () => { throw new Error('storage unavailable') })
         renderModal(storage)
 
-        const sourceChip = dmgChip()
-        await waitFor(() => expect(sourceChip).toBeEnabled())
+        const sourceCheckbox = dmgCheckbox()
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
         expect(screen.getByRole('alert')).toHaveTextContent('storage unavailable')
 
-        await user.click(sourceChip)
+        await user.click(sourceCheckbox)
 
-        expect(sourceChip).toHaveAttribute('aria-pressed', 'false')
+        expect(sourceCheckbox).not.toBeChecked()
         expect(storage.save).not.toHaveBeenCalled()
         expect(screen.getByRole('alert')).toHaveTextContent('current session')
     })
@@ -339,8 +346,8 @@ describe('SettingsModal', () => {
         const storage = memoryStorage({ measurements: defaultMeasurements('en-US'), selectedSources: ALL_SOURCE_CODES.filter((source) => source !== 'DMG') })
         renderModal(storage)
         const dialog = screen.getByRole('dialog', { name: 'Settings' })
-        const sourceChip = within(dialog).getByRole('button', { name: formatSourceTitle('DMG') })
-        await waitFor(() => expect(sourceChip).toBeEnabled())
+        const sourceCheckbox = within(dialog).getByRole('checkbox', { name: getSourceName('DMG') })
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
 
         await user.click(within(dialog).getByRole('button', { name: 'Local Data' }))
         const resetButton = within(dialog).getByRole('button', { name: 'Reset local data' })
@@ -357,7 +364,7 @@ describe('SettingsModal', () => {
 
         await waitFor(() => expect(storage.reset).toHaveBeenCalledOnce())
         await user.click(within(dialog).getByRole('button', { name: 'Content Sources' }))
-        expect(sourceChip).toHaveAttribute('aria-pressed', 'true')
+        expect(sourceCheckbox).toBeChecked()
         expect(within(dialog).getByRole('status')).toHaveTextContent('Local data reset to defaults.')
     })
 
@@ -366,8 +373,8 @@ describe('SettingsModal', () => {
         const storage = memoryStorage({ measurements: defaultMeasurements('en-US'), selectedSources: ALL_SOURCE_CODES.filter((source) => source !== 'DMG') })
         storage.reset = vi.fn(async () => { throw new Error('database blocked') })
         renderModal(storage)
-        const sourceChip = dmgChip()
-        await waitFor(() => expect(sourceChip).toBeEnabled())
+        const sourceCheckbox = dmgCheckbox()
+        await waitFor(() => expect(sourceCheckbox).toBeEnabled())
 
         await user.click(screen.getByRole('button', { name: 'Local Data' }))
         await user.click(screen.getByRole('button', { name: 'Reset local data' }))
@@ -376,7 +383,7 @@ describe('SettingsModal', () => {
         await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('database blocked'))
         expect(screen.queryByRole('dialog', { name: 'Reset local data?' })).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Content Sources' }))
-        expect(sourceChip).toHaveAttribute('aria-pressed', 'false')
+        expect(sourceCheckbox).not.toBeChecked()
         expect(screen.queryByText('Local data reset to defaults.')).not.toBeInTheDocument()
     })
 
@@ -389,5 +396,16 @@ describe('SettingsModal', () => {
         closeButton.focus()
         await user.tab()
         expect(localData).toHaveFocus()
+
+        const modernGroup = within(screen.getByRole('group', { name: '5.5e' }))
+        const clearSources = modernGroup.getByRole('button', { name: 'Clear' })
+        const firstSource = modernGroup.getAllByRole('checkbox')[0]
+        await waitFor(() => expect(clearSources).toBeEnabled())
+        clearSources.focus()
+        await user.tab()
+        expect(firstSource).toHaveFocus()
+        expect(firstSource).toBeChecked()
+        await user.keyboard(' ')
+        expect(firstSource).not.toBeChecked()
     })
 })
