@@ -1,3 +1,4 @@
+import { validBook } from '@/features/spellbook/model/state'
 import { isMerchantList, migrateMerchantList } from '@/features/merchant/model/merchant'
 import i18n from '@/app/i18n'
 import { defaultMeasurements, isMeasurementPreferences } from '@/features/measurements/model/preferences'
@@ -62,7 +63,15 @@ export function parseSettingsBackup(json: string): ProfileState {
     }
     const ids = new Set<string>()
     for (const profile of data.profiles) {
-        if (!record(profile, (typeof profile === 'object' && profile !== null && Object.hasOwn(profile, 'merchants') ? ['id', 'name', 'settings', 'catalog', 'merchants'] : ['id', 'name', 'settings', 'catalog']))
+        const keys = ['id', 'name', 'settings', 'catalog']
+        if (typeof profile === 'object' && profile !== null) {
+            if (Object.hasOwn(profile, 'merchants')) keys.push('merchants')
+            if (Object.hasOwn(profile, 'spellbook')) {
+                keys.push('spellbook')
+                if (!validBook(profile.spellbook)) throw new Error('Invalid spellbook data.')
+            }
+        }
+        if (!record(profile, keys)
             || typeof profile.id !== 'string' || !profile.id || ids.has(profile.id)
             || typeof profile.name !== 'string' || !profile.name.trim()) {
             throw new Error('The backup contains an invalid or duplicate profile.')

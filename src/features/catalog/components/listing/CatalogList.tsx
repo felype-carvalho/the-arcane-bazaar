@@ -1,3 +1,4 @@
+import { TableSortHeader } from '@/components/ui/TableSortHeader'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { formatCatalogItemName, itemName, itemNameTooltip } from '../../model/item-translations'
@@ -23,11 +24,7 @@ export function CatalogList({ items, selectedId, sortKey, direction, onSort, onS
     const { t, language } = useInterfaceTranslation()
     const showRarity = items.some((item) => item.type === 'Magic')
     const SortHeader = ({ label, column, className = '' }: { label: string, column: SortKey, className?: string }) => (
-        <th className={className} scope="col">
-            <button className="table-sort" onClick={() => onSort(column)} aria-label={t("catalog.sortBy", { name: label })}>
-                {label}<span aria-hidden="true" className={sortKey === column ? 'text-gold-bright' : 'text-muted'}>{sortKey === column ? (direction === 'asc' ? '▲' : '▼') : '⇅'}</span>
-            </button>
-        </th>
+        <TableSortHeader label={label} className={className} direction={sortKey === column ? direction : undefined} onSort={() => onSort(column)} />
     )
 
     if (!items.length) {

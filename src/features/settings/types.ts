@@ -1,3 +1,4 @@
+import type { SpellbookState } from '@/features/spellbook/model/state'
 import type { Merchant } from '@/features/merchant/types'
 import type { MeasurementPreferences } from '@/features/measurements/types'
 import type { ItemFilters, SortDirection, SortKey } from '@/features/catalog/types'
@@ -19,6 +20,7 @@ export interface Profile {
     name: string
     settings: AppSettings
     catalog: CatalogPreferences
+    spellbook?: SpellbookState
     merchants?: Merchant[]
 }
 
@@ -57,5 +59,6 @@ export interface SettingsContextValue {
     deleteProfile: (id: string) => Promise<void>
     selectProfile: (id: string) => Promise<void>
     updateMerchants: (merchants: Merchant[]) => Promise<void>
+    updateSpellbook: (spellbook: SpellbookState) => void
     updateCatalog: (catalog: CatalogPreferences) => void
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { BookOpen, House, Menu, Store } from 'lucide-react'
+import { BookOpen, BookOpenText, House, Menu, Store } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useInterfaceTranslation } from '@/app/i18n'
 
@@ -69,6 +69,9 @@ export function PrimaryNavigation() {
                 </NavLink>
                 <NavLink to="/merchant" onClick={closeNavigation} className={({ isActive }) => `${linkClassName} ${isActive ? 'bg-gold/10 text-gold-bright' : 'text-muted'}`}>
                     <Store size={16} aria-hidden="true" />{t('navigation.merchant')}
+                </NavLink>
+                <NavLink to="/spellbook" onClick={closeNavigation} className={({ isActive }) => `${linkClassName} ${isActive ? 'bg-gold/10 text-gold-bright' : 'text-muted'}`}>
+                    <BookOpenText size={16} aria-hidden="true" />{t('navigation.spellbook')}
                 </NavLink>
             </nav>
         </div>

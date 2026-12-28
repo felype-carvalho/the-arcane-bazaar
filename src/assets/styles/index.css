@@ -91,6 +91,7 @@ button:disabled { cursor: not-allowed; }
 .arcane-checkbox::before { content: ""; width: 7px; height: 7px; transform: scale(0); background: #6b3eb9; transition: transform 120ms ease; box-shadow: inset 1px 1px rgb(255 255 255 / 25%); }
 .arcane-checkbox:checked { border-color: #b7913b; background: #ede2c1; }
 .arcane-checkbox:checked::before { transform: scale(1); }
+.arcane-checkbox:indeterminate::before { height: 2px; transform: scale(1); background: var(--color-gold); }
 .arcane-checkbox:focus-visible { outline: 2px solid #ddb94c; outline-offset: 2px; }
 
 .category-chip {

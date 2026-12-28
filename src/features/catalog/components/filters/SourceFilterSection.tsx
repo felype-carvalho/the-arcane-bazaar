@@ -22,14 +22,16 @@ interface SourceFilterSelection {
     selectedSources: ReadonlySet<string>
     onSelect: (source: string) => void
     onSetAll: (selected: boolean) => void
+    onSetEdition?: (sources: readonly string[], selected: boolean) => void
 }
 
-export function SourceFilterSection({ options, selected, noSourcesSelected, onSelect, onSetAll }: {
+export function SourceFilterSection({ options, selected, noSourcesSelected, onSelect, onSetAll, onSetEdition }: {
     options: readonly string[]
     selected: readonly string[]
     noSourcesSelected?: true
     onSelect: (source: string) => void
     onSetAll?: (selected: boolean) => void
+    onSetEdition?: SourceFilterSelection['onSetEdition']
 }) {
     const { t } = useInterfaceTranslation()
     const merchantLayout = !onSetAll
@@ -55,7 +57,7 @@ export function SourceFilterSection({ options, selected, noSourcesSelected, onSe
             </legend>
             <div id={optionsId} className={merchantLayout ? 'mt-3 flex flex-wrap items-center gap-2' : 'mt-3 space-y-3'} hidden={!isOpen}>
                 {onSetAll ? isOpen && (
-                    <CatalogSourceOptions options={options} selectedSources={selectedSources} onSelect={onSelect} onSetAll={onSetAll} />
+                    <CatalogSourceOptions options={options} selectedSources={selectedSources} onSelect={onSelect} onSetAll={onSetAll} onSetEdition={onSetEdition} />
                 ) : (
                     <>
                         <button type="button" className="category-chip" aria-pressed={selected.length === 0} onClick={() => onSelect('All')}>
@@ -71,7 +73,7 @@ export function SourceFilterSection({ options, selected, noSourcesSelected, onSe
     )
 }
 
-function CatalogSourceOptions({ options, selectedSources, onSelect, onSetAll }: SourceFilterSelection) {
+function CatalogSourceOptions({ options, selectedSources, onSelect, onSetAll, onSetEdition }: SourceFilterSelection) {
     const { t } = useInterfaceTranslation()
     const sources = options.map((source) => {
         const code = normalizeSource(source)
@@ -111,35 +113,47 @@ function CatalogSourceOptions({ options, selectedSources, onSelect, onSetAll }: 
                 {t("filters.clearAllSources")}
             </button>
         </div>
-        {editions.map(({ edition, groups }) => (
-            <SourceDisclosure key={edition} title={edition} edition>
-                {groups.map(({ group, sources }) => (
-                    <SourceDisclosure key={group} title={t(SOURCE_GROUP_KEYS[group])}>
-                        {sources.map(renderSource)}
-                    </SourceDisclosure>
-                ))}
-            </SourceDisclosure>
-        ))}
+        {editions.map(({ edition, groups }) => {
+            const entries = groups.flatMap(group => group.sources)
+            const count = entries.filter(({ code }) => selectedSources.has(code)).length
+            return (
+                <SourceDisclosure key={edition} title={edition} edition control={onSetEdition && (
+                    <input type="checkbox" className="arcane-checkbox shrink-0" aria-label={edition}
+                        checked={count === entries.length}
+                        ref={node => { if (node) node.indeterminate = count > 0 && count < entries.length }}
+                        onChange={event => onSetEdition(entries.map(({ source }) => source), event.currentTarget.checked)} />
+                )}>
+                    {groups.map(({ group, sources }) => (
+                        <SourceDisclosure key={group} title={t(SOURCE_GROUP_KEYS[group])}>
+                            {sources.map(renderSource)}
+                        </SourceDisclosure>
+                    ))}
+                </SourceDisclosure>
+            )
+        })}
         {ungroupedSources.length > 0 && <div className="border-t border-border/70 pt-2">{ungroupedSources.map(renderSource)}</div>}
     </>
 }
 
-function SourceDisclosure({ title, edition = false, children }: { title: string; edition?: boolean; children: ReactNode }) {
+function SourceDisclosure({ title, edition = false, control, children }: { title: string; edition?: boolean; control?: ReactNode; children: ReactNode }) {
     const [isOpen, setIsOpen] = useState(edition)
     const contentId = `source-group-${useId()}`
 
     return (
         <fieldset className={edition ? 'min-w-0 rounded border border-border/70 bg-panel-strong/40' : 'min-w-0 border-t border-border/60'}>
             <legend className="sr-only">{title}</legend>
-            <button
-                type="button"
-                className={`flex min-h-7 w-full items-center justify-between gap-2 px-2 py-1 text-left font-semibold hover:bg-white/5 hover:text-gold-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-bright ${edition ? 'font-display text-xs text-gold' : 'text-[11px] text-muted'}`}
-                aria-expanded={isOpen}
-                aria-controls={contentId}
-                onClick={() => setIsOpen((current) => !current)}
-            >
-                {title}<ChevronDown aria-hidden="true" size={12} className={`shrink-0 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />
-            </button>
+            <div className={control ? "flex items-center pl-2" : undefined}>
+                {control}
+                <button
+                    type="button"
+                    className={`flex min-h-7 w-full items-center justify-between gap-2 px-2 py-1 text-left font-semibold hover:bg-white/5 hover:text-gold-bright focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-bright ${edition ? 'font-display text-xs text-gold' : 'text-[11px] text-muted'}`}
+                    aria-expanded={isOpen}
+                    aria-controls={contentId}
+                    onClick={() => setIsOpen((current) => !current)}
+                >
+                    {title}<ChevronDown aria-hidden="true" size={12} className={`shrink-0 transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+            </div>
             <div id={contentId} className={edition ? undefined : 'px-1 pb-1'} hidden={!isOpen}>
                 {children}
             </div>

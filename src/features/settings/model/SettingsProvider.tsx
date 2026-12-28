@@ -1,3 +1,4 @@
+import type { SpellbookState } from '@/features/spellbook/model/state'
 import { publicSnapshot } from '@/features/merchant/model/merchant'
 import type { Merchant } from '@/features/merchant/types'
 import { MeasurementProvider } from '@/features/measurements/model/MeasurementProvider'
@@ -100,7 +101,7 @@ export function SettingsProvider({ children, storage: providedStorage }: Setting
         })
     }, [storage, updateState])
 
-    const updateActive = useCallback((change: (settings: AppSettings, catalog: CatalogPreferences) => { settings?: AppSettings; catalog?: CatalogPreferences }, rollback = false) => {
+    const updateActive = useCallback((change: (settings: AppSettings, catalog: CatalogPreferences) => { settings?: AppSettings; catalog?: CatalogPreferences; spellbook?: SpellbookState }, rollback = false) => {
         const current = stateRef.current
         const next: ProfileState = {
             ...current,
@@ -136,6 +137,7 @@ export function SettingsProvider({ children, storage: providedStorage }: Setting
         })
     }, [commit])
 
+    const updateSpellbook = useCallback((spellbook: SpellbookState) => { void updateActive(() => ({ spellbook })) }, [updateActive])
     const updateCatalog = useCallback((catalog: CatalogPreferences) => { void updateActive(() => ({ catalog })) }, [updateActive])
 
     const validateName = (name: string, excludeId?: string) => {
@@ -208,8 +210,8 @@ export function SettingsProvider({ children, storage: providedStorage }: Setting
     const value = useMemo<SettingsContextValue>(() => ({
         settings: active.settings, catalog: active.catalog, profiles: state.profiles, activeProfileId: state.activeProfileId, resetVersion,
         isReady, isSaving, error, setSourceEnabled, setSourcesEnabled, resetLocalData, exportSettingsBackup, importSettingsBackup,
-        createProfile, renameProfile, deleteProfile, selectProfile, updateMerchants, updateCatalog, setMeasurements,
-    }), [active, state, resetVersion, isReady, isSaving, error, setSourceEnabled, setSourcesEnabled, resetLocalData, exportSettingsBackup, importSettingsBackup, createProfile, renameProfile, deleteProfile, selectProfile, updateMerchants, updateCatalog, setMeasurements])
+        createProfile, renameProfile, deleteProfile, selectProfile, updateMerchants, updateSpellbook, updateCatalog, setMeasurements,
+    }), [active, state, resetVersion, isReady, isSaving, error, setSourceEnabled, setSourcesEnabled, resetLocalData, exportSettingsBackup, importSettingsBackup, createProfile, renameProfile, deleteProfile, selectProfile, updateMerchants, updateSpellbook, updateCatalog, setMeasurements])
     return <SettingsContext.Provider value={value}><MeasurementProvider preferences={active.settings.measurements ?? createDefaultSettings().measurements}>{children}</MeasurementProvider></SettingsContext.Provider>
 }
 

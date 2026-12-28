@@ -1,0 +1,104 @@
+.spell-card {
+    box-sizing: border-box;
+    padding: .85em;
+    border: 3px double;
+    border-radius: .45em;
+    background: #fff8e9;
+    color: #291c1a;
+    font: 16px/1.32 Georgia, serif;
+    overflow-wrap: anywhere;
+}
+
+.spell-card p, .spell-card section {
+    margin-top: .45em;
+}
+
+.spell-sheet {
+    display: grid;
+    grid-template-columns: repeat(3, 63mm);
+    grid-template-rows: repeat(3, 88mm);
+    place-content: center;
+    width: 210mm;
+    height: 297mm;
+    margin: auto;
+    background: white;
+}
+
+.spell-slot {
+    position: relative;
+    padding: 1mm;
+}
+
+.spell-slot .spell-card {
+    height: 100%;
+    padding: 1.5mm;
+    font: 8pt/1.14 Georgia, serif;
+}
+
+.spell-marks::before, .spell-marks::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(black, black) left top, linear-gradient(black, black) right top,
+        linear-gradient(black, black) left bottom, linear-gradient(black, black) right bottom;
+    background-repeat: no-repeat;
+    background-size: 2mm .15mm;
+}
+
+.spell-marks::after {
+    background-size: .15mm 2mm;
+}
+
+.spell-mono .spell-card, .spell-mono .spell-card * {
+    color: black !important;
+    border-color: black !important;
+    background: white;
+}
+
+.spell-preview .spell-sheet {
+    zoom: .68;
+}
+
+@media screen and (max-width: 620px) {
+    .spell-preview .spell-sheet {
+        zoom: .4;
+    }
+}
+
+.spell-print {
+    display: none;
+}
+
+@page spellbook {
+    size: A4 portrait;
+    margin: 0;
+}
+
+@media print {
+    body:has(.spell-print) > :not(.spell-print), body:has(.spell-print) dialog::backdrop {
+        display: none !important;
+    }
+
+    html:has(.spell-print), body:has(.spell-print) {
+        display: block;
+        height: auto;
+        overflow: visible;
+        background: white;
+    }
+
+    .spell-print {
+        display: block;
+        page: spellbook;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .spell-sheet {
+        break-inside: avoid;
+    }
+
+    .spell-sheet + .spell-sheet {
+        break-before: page;
+    }
+}
