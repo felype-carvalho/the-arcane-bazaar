@@ -6,6 +6,9 @@ import { tokenizeMeasurements } from '@/features/measurements/model/tokenize'
 import { cleanInlineTags } from '@/features/catalog/model/items/resolve-entries'
 import type { Spell } from './spells'
 
+const englishOrdinals = new Intl.PluralRules('en-US', { type: 'ordinal' })
+const ordinalSuffixes: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'st', two: 'nd', few: 'rd' }
+
 export function useSpellLabels() {
     const { t, language } = useInterfaceTranslation()
     const preferences = useMeasurements()
@@ -32,6 +35,10 @@ export function useSpellLabels() {
             return [value.concentration && label('concentration'), (value.concentration || timed.upTo ? label('upTo') + ' ' : '') + amount(timed.amount, timed.type)].filter(Boolean).join(', ')
         }).join(' / ')
     }
-    const level = (value: number) => value ? label('level') + ' ' + value : label('cantrip')
+    function level(value: number) {
+        if (value === 0) return label('cantrip')
+        const suffix = language === 'pt-BR' ? 'º' : ordinalSuffixes[englishOrdinals.select(value)] ?? 'th'
+        return `${value}${suffix}`
+    }
     return { label, measure, time, duration, level }
 }

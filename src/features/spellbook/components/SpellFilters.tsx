@@ -4,17 +4,19 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { FilterDisclosure } from '@/components/ui/FilterDisclosure'
 import { FilterSidebar } from '@/components/ui/FilterSidebar'
 import { SourceFilterSection } from '@/features/catalog/components/filters/SourceFilterSection'
-import { groups, type SpellbookState } from '../model/state'
+import { groups, spellFlagFilterEnabled, type Group, type SpellbookState } from '../model/state'
 import { SchoolBadge } from './SpellCard'
 import { SpellFilterMultiSelect } from './SpellFilterMultiSelect'
-import { spellSourceSelection, type School, type Spell } from '../model/spells'
+import { spellComponentOrder, spellSourceSelection, type School, type Spell } from '../model/spells'
 import { useSpellLabels } from '../model/presentation'
 
 const primaryGroups = ['level', 'school'] as const
-const descriptionGroups = ['time', 'range', 'duration', 'components', 'concentration', 'ritual'] as const
+const descriptionGroups = ['time', 'range', 'duration', 'components'] as const
+const spellFlagGroups = ['concentration', 'ritual'] as const
 
 const durationOrder = ['instant', 'round', 'minute', 'hour', 'day', 'permanent', 'special']
 const durationRank = new Map(durationOrder.map((value, index) => [value, index]))
+const componentRank = new Map<string, number>(spellComponentOrder.map((value, index) => [value, index]))
 
 type OptionGroup = typeof primaryGroups[number] | typeof descriptionGroups[number] | 'class'
 
@@ -32,7 +34,7 @@ interface SpellFiltersProps {
 
 export function SpellFilters({ available, book, change, onClose }: SpellFiltersProps) {
     const { t, language } = useInterfaceTranslation()
-    const { label, measure } = useSpellLabels()
+    const { label, level, measure } = useSpellLabels()
     const options = useMemo(() => new Map(groups.map(group => [
         group, [...new Set(available.flatMap(spell => spell.facets[group]))],
     ])), [available])
@@ -45,7 +47,7 @@ export function SpellFilters({ available, book, change, onClose }: SpellFiltersP
         setOptions(group, next)
     }
 
-    function setOptions(group: OptionGroup, selection: string[]) {
+    function setOptions(group: Group, selection: string[]) {
         change({ filters: { ...book.filters, [group]: selection } })
     }
 
@@ -72,7 +74,7 @@ export function SpellFilters({ available, book, change, onClose }: SpellFiltersP
     }
 
     function optionLabel(group: OptionGroup, value: string) {
-        if (group === 'level' && value === '0') return label('cantrip')
+        if (group === 'level' && /^[0-9]$/.test(value)) return level(Number(value))
         if (group === 'components') return value
         return measure(label(value))
     }
@@ -80,11 +82,12 @@ export function SpellFilters({ available, book, change, onClose }: SpellFiltersP
     function renderOptions(group: OptionGroup) {
         const availableOptions = options.get(group) ?? []
         const selected = book.filters[group] ?? []
+        const rank = group === 'duration' ? durationRank : group === 'components' ? componentRank : undefined
         const values = [...new Set([...availableOptions, ...selected])].sort((left, right) => {
             if (group === 'level') return Number(left) - Number(right)
-            if (group === 'duration') {
-                const durationDifference = (durationRank.get(left) ?? durationOrder.length) - (durationRank.get(right) ?? durationOrder.length)
-                if (durationDifference) return durationDifference
+            if (rank) {
+                const rankDifference = (rank.get(left) ?? rank.size) - (rank.get(right) ?? rank.size)
+                if (rankDifference) return rankDifference
             }
             if (group === 'range') {
                 const distanceOrder = rangeInFeet(left) - rangeInFeet(right)
@@ -97,7 +100,7 @@ export function SpellFilters({ available, book, change, onClose }: SpellFiltersP
                 options={values.map(value => ({ value, label: optionLabel(group, value) }))} />
         }
 
-        if (group === 'components' || group === 'concentration' || group === 'ritual') {
+        if (group === 'components') {
             return (
                 <div className="flex flex-wrap gap-x-3 gap-y-2">
                     {values.map(value => (
@@ -146,6 +149,15 @@ export function SpellFilters({ available, book, change, onClose }: SpellFiltersP
                         {renderOptions(group)}
                     </fieldset>
                 ))}
+                <div className="flex items-center gap-4">
+                    {spellFlagGroups.map(group => (
+                        <label key={group} className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-cream">
+                            <span>{label(group)}</span>
+                            <Checkbox checked={spellFlagFilterEnabled(book.filters[group])}
+                                onChange={event => setOptions(group, event.currentTarget.checked ? ['yes'] : [])} />
+                        </label>
+                    ))}
+                </div>
             </FilterDisclosure>
             <FilterDisclosure title={label('class')} contentClassName="mt-3">
                 {renderOptions('class')}

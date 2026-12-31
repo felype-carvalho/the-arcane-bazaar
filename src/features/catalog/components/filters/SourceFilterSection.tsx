@@ -2,7 +2,7 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
-import { getSourceName, normalizeSource, SOURCE_DEFINITIONS, SOURCE_GROUPS, type SourceEdition, type SourceGroup } from '../../model/sources'
+import { getSourceDefinition, getSourceName, normalizeSource, SOURCE_GROUPS, type SourceEdition, type SourceGroup } from '../../model/sources'
 import { SourceCheckboxRow } from '../item/SourceCheckboxRow'
 import { formatSourceLabel, SourceChip } from '../item/SourceChip'
 
@@ -15,7 +15,6 @@ const SOURCE_GROUP_KEYS = {
     'supplement-alt': 'sources.groups.supplementAlternative',
 } as const satisfies Record<SourceGroup, string>
 
-const sourceDefinitions = new Map(SOURCE_DEFINITIONS.map((definition) => [normalizeSource(definition.source), definition]))
 const sourceNameOrder = new Intl.Collator('en-US', { sensitivity: 'base' })
 
 interface SourceFilterSelection {
@@ -78,7 +77,7 @@ function CatalogSourceOptions({ options, selectedSources, onSelect, onSetAll, on
     const { t } = useInterfaceTranslation()
     const sources = options.map((source) => {
         const code = normalizeSource(source)
-        const definition = sourceDefinitions.get(code)
+        const definition = getSourceDefinition(code)
         return { source, code, definition, name: definition?.name ?? getSourceName(source) ?? formatSourceLabel(source) }
     }).sort((left, right) => sourceNameOrder.compare(left.name, right.name) || left.code.localeCompare(right.code, 'en-US'))
     const editions = SOURCE_EDITIONS.map((edition) => ({

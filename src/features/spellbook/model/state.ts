@@ -15,6 +15,10 @@ export const initialBook: SpellbookState = {
     selectedSpellIds: [], filters: {}, search: '', sortKey: 'name', direction: 'asc', pageSize: 20,
 }
 
+export function spellFlagFilterEnabled(values?: readonly string[]): boolean {
+    return values?.length === 1 && values[0] === 'yes'
+}
+
 function strings(value: unknown): value is string[] {
     return Array.isArray(value) && value.every(entry => typeof entry === 'string' && entry.length > 0)
         && new Set(value).size === value.length

@@ -5,6 +5,7 @@ import { Eye } from 'lucide-react'
 import type { Spell } from '../model/spells'
 import { useSpellLabels } from '../model/presentation'
 import { SpellCard } from './SpellCard'
+import { SpellDetails } from './SpellDetails'
 import { Overlay } from './Overlay'
 
 export function SpellName({ spell }: { spell: Spell }) {
@@ -54,7 +55,7 @@ export function ViewSpell({ spell }: { spell: Spell }) {
             onClick={event => { event.stopPropagation(); setOpen(true) }}><Eye size={16} /></button>
         {open && <div onClick={event => event.stopPropagation()}>
             <Overlay title={spell.name} close={() => setOpen(false)}>
-                <div className="w-[420px] max-w-full overflow-y-auto p-3"><SpellCard spell={spell} /></div>
+                <SpellDetails spell={spell} />
             </Overlay>
         </div>}
     </>

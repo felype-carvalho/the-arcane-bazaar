@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import i18n from '@/app/i18n'
 import { SettingsProvider, type SettingsStorage } from '@/features/settings'
 import { createDefaultProfileState, createDefaultSettings } from '@/features/settings/model/defaults'
 import { initialBook } from '@/features/spellbook/model/state'
@@ -21,6 +22,10 @@ describe('Spellbook page', () => {
         fireEvent.change(search, { target: { value: 'fireball' } })
         const table = within(screen.getByRole('table'))
         const selectPage = table.getByLabelText('Select page')
+        expect(table.queryByText(/^5(?:\.5)?e$/)).toBeNull()
+        const modernFireball = within(table.getByLabelText('Fireball XPHB').closest('tr')!)
+        fireEvent.mouseEnter(modernFireball.getByText("PHB'24"))
+        expect(screen.getByRole('tooltip')).toHaveTextContent("Source: 5.5e – Player's Handbook (2024)")
         fireEvent.click(table.getByLabelText('Fireball PHB'))
         expect(selectPage).toBePartiallyChecked()
         fireEvent.click(selectPage)
@@ -71,27 +76,56 @@ describe('Spellbook page', () => {
         expect(screen.queryByRole('heading', { name: 'No spells found' })).toBeNull()
     })
 
-    it('selects multiple spell levels and clears the level filter', async () => {
+    it('lists each spell’s components after School, including concentration, ritual and royalty', async () => {
+        render(<SettingsProvider><SpellbookPage /></SettingsProvider>)
+        const search = await screen.findByRole('searchbox')
+        const table = within(screen.getByRole('table'))
+        const school = table.getByRole('columnheader', { name: /School/ })
+        const components = table.getByRole('columnheader', { name: 'Components' })
+        expect(school.nextElementSibling).toBe(components)
+
+        fireEvent.change(search, { target: { value: 'detect magic' } })
+        const detectMagic = within(table.getByRole('checkbox', { name: 'Detect Magic PHB' }).closest('tr')!)
+        expect(detectMagic.getByRole('cell', { name: 'V, S, Concentration, Ritual' })).toBeInTheDocument()
+
+        fireEvent.change(search, { target: { value: 'glowing coin' } })
+        const glowingCoin = within(table.getByRole('checkbox', { name: "Jim's Glowing Coin AI" }).closest('tr')!)
+        expect(glowingCoin.getByRole('cell', { name: 'S, M, R' })).toBeInTheDocument()
+    })
+
+    it('selects multiple spell levels, localizes their display, and clears the filter', async () => {
         const user = userEvent.setup()
         render(<SettingsProvider><SpellbookPage /></SettingsProvider>)
         const filters = within(await screen.findByRole('complementary', { name: 'Spell filters' }))
         const level = within(filters.getByRole('group', { name: 'Level' }))
         await user.type(filters.getByRole('searchbox'), 'fireball')
         await user.click(level.getByText('All'))
-        expect(level.getByRole('checkbox', { name: 'Cantrip' })).toAppearBefore(level.getByRole('checkbox', { name: '1' }))
+        expect(level.getAllByRole('checkbox').map(option => option.closest('label')?.textContent))
+            .toEqual(['Cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'])
 
-        await user.click(level.getByRole('checkbox', { name: '3' }))
+        await user.click(level.getByRole('checkbox', { name: '3rd' }))
         expect(screen.getByLabelText('Fireball PHB')).toBeInTheDocument()
         expect(screen.queryByLabelText('Delayed Blast Fireball PHB')).toBeNull()
-        await user.click(level.getByRole('checkbox', { name: '7' }))
-        expect(level.getByText('3, 7')).toBeVisible()
+        await user.click(level.getByRole('checkbox', { name: '7th' }))
+        expect(level.getByText('3rd, 7th')).toBeVisible()
         expect(screen.getByLabelText('Fireball PHB')).toBeInTheDocument()
         expect(screen.getByLabelText('Delayed Blast Fireball PHB')).toBeInTheDocument()
 
+        try {
+            await act(() => i18n.changeLanguage('pt-BR'))
+            expect(level.getAllByRole('checkbox').map(option => option.closest('label')?.textContent))
+                .toEqual(['Truque', '1º', '2º', '3º', '4º', '5º', '6º', '7º', '8º', '9º'])
+            expect(level.getByText('3º, 7º')).toBeVisible()
+            const fireball = within(screen.getByLabelText('Fireball PHB').closest('tr')!)
+            expect(fireball.getByRole('cell', { name: '3º' })).toBeInTheDocument()
+        } finally {
+            await act(() => i18n.changeLanguage('en-US'))
+        }
+
         await user.click(level.getByRole('button', { name: 'Clear' }))
         expect(level.getByText('All')).toBeVisible()
-        expect(level.getByRole('checkbox', { name: '3' })).not.toBeChecked()
-        expect(level.getByRole('checkbox', { name: '7' })).not.toBeChecked()
+        expect(level.getByRole('checkbox', { name: '3rd' })).not.toBeChecked()
+        expect(level.getByRole('checkbox', { name: '7th' })).not.toBeChecked()
     })
 
     it('places Spell Description between School and Class and applies grouped description filters', async () => {
@@ -106,9 +140,12 @@ describe('Spellbook page', () => {
         expect(filters.queryByRole('button', { name: 'Casting time' })).toBeNull()
         await user.click(description)
         const section = within(filters.getByRole('group', { name: 'Spell Description' }))
-        for (const group of ['Casting time', 'Range', 'Duration', 'Components', 'Concentration', 'Ritual']) {
+        for (const group of ['Casting time', 'Range', 'Duration', 'Components']) {
             expect(section.getByRole('group', { name: group })).toBeVisible()
         }
+        const components = within(section.getByRole('group', { name: 'Components' }))
+        expect(components.getAllByRole('checkbox').map(option => option.closest('label')?.textContent))
+            .toEqual(['V', 'S', 'M', 'R'])
         const range = within(section.getByRole('group', { name: 'Range' }))
         await user.click(range.getByText('All'))
         const rangeOptions = range.getAllByRole('checkbox')
@@ -130,10 +167,21 @@ describe('Spellbook page', () => {
         expect(castingTime.getByRole('checkbox', { name: 'Action' })).not.toBeChecked()
         await user.type(filters.getByRole('searchbox'), 'fireball')
         expect(screen.getByLabelText('Delayed Blast Fireball PHB')).toBeInTheDocument()
-        const concentration = within(section.getByRole('group', { name: 'Concentration' }))
-        await user.click(concentration.getByRole('checkbox', { name: 'No' }))
+        const concentration = section.getByRole('checkbox', { name: 'Concentration' })
+        const ritual = section.getByRole('checkbox', { name: 'Ritual' })
+        expect(concentration).not.toBeChecked()
+        expect(ritual).not.toBeChecked()
+        await user.click(concentration)
+        expect(concentration).toBeChecked()
+        expect(screen.queryByLabelText('Fireball PHB')).toBeNull()
+        expect(screen.getByLabelText('Delayed Blast Fireball PHB')).toBeInTheDocument()
+        await user.click(concentration)
         expect(screen.getByLabelText('Fireball PHB')).toBeInTheDocument()
-        expect(screen.queryByLabelText('Delayed Blast Fireball PHB')).toBeNull()
+        await user.click(ritual)
+        expect(ritual).toBeChecked()
+        expect(screen.queryByLabelText('Fireball PHB')).toBeNull()
+        await user.click(ritual)
+        expect(screen.getByLabelText('Fireball PHB')).toBeInTheDocument()
     })
 
     it('toggles editions from Sources and reflects an older saved edition filter', async () => {
@@ -170,12 +218,15 @@ describe('Spellbook page', () => {
         expect(legacy).not.toBeChecked()
     })
 
-    it('shows a card on hover and opens a dialog without changing the selection', async () => {
+    it('shows a card on hover and opens spell details without changing the selection', async () => {
         const show = vi.fn()
         const close = vi.fn()
         const prototype = HTMLDialogElement.prototype
         const previous = { showModal: prototype.showModal, close: prototype.close }
-        Object.assign(prototype, { showModal: show, close })
+        Object.assign(prototype, {
+            showModal(this: HTMLDialogElement) { show(); this.setAttribute('open', '') },
+            close(this: HTMLDialogElement) { close(); this.removeAttribute('open') },
+        })
         try {
             render(<SettingsProvider><SpellbookPage /></SettingsProvider>)
             fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'fireball' } })
@@ -185,9 +236,38 @@ describe('Spellbook page', () => {
             expect(await screen.findByRole('article')).toHaveTextContent('8d6')
             fireEvent.keyDown(document, { key: 'Escape' })
             expect(screen.queryByRole('article')).toBeNull()
-            fireEvent.click(row.getByLabelText('View card Fireball PHB'))
+            fireEvent.click(row.getByLabelText('View spell Fireball PHB'))
             expect(show).toHaveBeenCalled()
+            const dialog = within(screen.getByRole('dialog', { name: 'Fireball' }))
+            expect(dialog.getByRole('heading', { name: 'Spell Description' })).toBeInTheDocument()
+            expect(dialog.getByText(/8d6/)).toBeInTheDocument()
+            expect(dialog.getByText(/bat guano/)).toBeInTheDocument()
+            expect(dialog.getByRole('heading', { name: 'At higher levels' })).toBeInTheDocument()
+            expect(dialog.getByText('Casting time')).toBeInTheDocument()
+            expect(dialog.getByText('Class')).toBeInTheDocument()
+            expect(dialog.queryByRole('article')).toBeNull()
             expect(checkbox).not.toBeChecked()
+        } finally {
+            cleanup()
+            Object.assign(prototype, previous)
+        }
+    })
+
+    it('shows description tables and concentration in spell details', async () => {
+        const prototype = HTMLDialogElement.prototype
+        const previous = { showModal: prototype.showModal, close: prototype.close }
+        Object.assign(prototype, {
+            showModal(this: HTMLDialogElement) { this.setAttribute('open', '') },
+            close(this: HTMLDialogElement) { this.removeAttribute('open') },
+        })
+        try {
+            render(<SettingsProvider><SpellbookPage /></SettingsProvider>)
+            fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'animate objects' } })
+            fireEvent.click(screen.getByLabelText('View spell Animate Objects PHB'))
+            const dialog = within(screen.getByRole('dialog', { name: 'Animate Objects' }))
+            expect(dialog.getAllByText('Concentration').length).toBeGreaterThan(0)
+            expect(dialog.getByRole('table', { name: 'Animated Object Statistics' })).toBeInTheDocument()
+            expect(dialog.getByRole('columnheader', { name: 'Attack' })).toBeInTheDocument()
         } finally {
             cleanup()
             Object.assign(prototype, previous)

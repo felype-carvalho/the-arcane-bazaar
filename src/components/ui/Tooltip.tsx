@@ -108,6 +108,6 @@ export function Tooltip({ content, children, openOnClick = false }: TooltipProps
             onMouseEnter={show} onMouseLeave={leave} onClick={(event) => event.stopPropagation()}
             className="fixed z-[1000] grid max-h-[calc(100vh-16px)] max-w-[min(20rem,calc(100vw-16px))] gap-1 overflow-y-auto whitespace-pre-line break-words rounded-md border border-gold/60 bg-panel-strong px-3 py-2 text-left font-sans text-xs font-normal normal-case leading-5 tracking-normal text-cream shadow-xl">
             {content}
-        </span>, document.body)}
+        </span>, anchor.current?.closest('dialog[open]') ?? document.body)}
     </>
 }

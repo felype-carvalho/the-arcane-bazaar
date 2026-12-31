@@ -1,7 +1,7 @@
 import { Tooltip } from '@/components/ui/Tooltip'
 import type { CSSProperties } from 'react'
 import { useInterfaceTranslation } from '@/app/i18n'
-import { getSourceName, normalizeSource } from '../../model/sources'
+import { getSourceDefinition, getSourceName, normalizeSource } from '../../model/sources'
 
 interface StaticSourceChipProps {
     source: string
@@ -35,11 +35,13 @@ export function formatSourceLabel(source: string): string {
     return SOURCE_LABELS[normalizedSource as keyof typeof SOURCE_LABELS] ?? source
 }
 
-export function formatSourceTitle(source: string): string {
-    const sourceName = getSourceName(source)
-    const sourceDescription = sourceName ?? formatSourceLabel(source)
+export function formatSourceDescription(source: string): string {
+    const definition = getSourceDefinition(source)
+    return definition ? `${definition.edition} – ${definition.name}` : getSourceName(source) ?? formatSourceLabel(source)
+}
 
-    return `Source: ${sourceDescription}`
+export function formatSourceTitle(source: string): string {
+    return `Source: ${formatSourceDescription(source)}`
 }
 
 export function getSourceChipColors(source: string): CSSProperties {
@@ -70,7 +72,7 @@ export function SourceChip(props: SourceChipProps) {
         return <span className="source-chip" style={style} aria-hidden="true">{content}</span>
     }
 
-    const title = t("item.sourceTitle", { name: getSourceName(source) ?? content })
+    const title = t("item.sourceTitle", { name: formatSourceDescription(source) })
 
     if (typeof props.onSelectedChange === 'function') {
         return (

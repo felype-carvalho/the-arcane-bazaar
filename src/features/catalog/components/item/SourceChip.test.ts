@@ -23,11 +23,11 @@ describe('formatSourceLabel', () => {
 
 describe('formatSourceTitle', () => {
   it('includes the source name from the books catalog', () => {
-    expect(formatSourceTitle('TCE')).toBe("Source: Tasha's Cauldron of Everything")
+    expect(formatSourceTitle('TCE')).toBe("Source: 5e – Tasha's Cauldron of Everything")
   })
 
   it('includes the source name from the adventures catalog', () => {
-    expect(formatSourceTitle('LMoP')).toBe('Source: Lost Mine of Phandelver')
+    expect(formatSourceTitle('LMoP')).toBe('Source: 5e – Lost Mine of Phandelver')
   })
 
   it('keeps an unknown source without a name', () => {
@@ -53,7 +53,7 @@ describe('SourceChip', () => {
     const chip = screen.getByText('TCE')
     expect(chip.tagName).toBe('SPAN')
     fireEvent.mouseEnter(chip)
-    expect(screen.getByRole('tooltip')).toHaveTextContent("Source: Tasha's Cauldron of Everything")
+    expect(screen.getByRole('tooltip')).toHaveTextContent("Source: 5e – Tasha's Cauldron of Everything")
   })
 
   it('exposes a selectable chip as a pressed button', async () => {
@@ -61,7 +61,7 @@ describe('SourceChip', () => {
     let selected = true
     const onSelectedChange = (next: boolean) => { selected = next }
     render(createElement(SourceChip, { source: 'TCE', selected, onSelectedChange }))
-    const chip = screen.getByRole('button', { name: "Source: Tasha's Cauldron of Everything" })
+    const chip = screen.getByRole('button', { name: "Source: 5e – Tasha's Cauldron of Everything" })
 
     expect(chip).toHaveAttribute('aria-pressed', 'true')
     await user.click(chip)

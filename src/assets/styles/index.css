@@ -46,12 +46,6 @@ button:disabled { cursor: not-allowed; }
   background-image: linear-gradient(90deg, rgb(36 20 44 / 35%), transparent 42%);
 }
 
-.bg-catalog {
-  background-color: var(--color-catalog);
-  background-image: linear-gradient(rgb(255 255 255 / 1.5%) 1px, transparent 1px);
-  background-size: 100% 56px;
-}
-
 .arcane-scrollbar { scrollbar-color: #8d6b1e transparent; scrollbar-width: thin; }
 .arcane-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
 .arcane-scrollbar::-webkit-scrollbar-thumb { border-radius: 999px; background: #8d6b1e; }

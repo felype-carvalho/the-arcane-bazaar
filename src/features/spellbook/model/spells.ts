@@ -2,9 +2,11 @@ import index from '../data/index.json'
 import lookup from '../data/gendata-spell-source-lookup.json'
 import { SOURCE_DEFINITIONS, normalizeSource } from '@/features/catalog/model/sources'
 import { renderEntryBlocks, cleanInlineTags } from '@/features/catalog/model/items/resolve-entries'
-import type { Group, SpellbookState } from './state'
+import { spellFlagFilterEnabled, type Group, type SpellbookState } from './state'
 
 export type School = 'A' | 'C' | 'D' | 'E' | 'I' | 'N' | 'T' | 'V'
+export const spellComponentOrder = ['V', 'S', 'M', 'R'] as const
+
 interface RawSpell {
     name: string
     source: string
@@ -61,7 +63,7 @@ function normalize(raw: RawSpell) {
         class: [...new Set([...Object.values(classList?.class ?? {}), ...Object.values(classList?.classVariant ?? {})].flatMap(group => Object.keys(group)))],
         time: time.map(value => value.unit), range: [reach],
         duration: duration.map(value => value.duration?.type ?? value.type),
-        components: ['v', 's', 'm', 'r'].filter(key => Object.hasOwn(components, key)).map(key => key.toUpperCase()),
+        components: spellComponentOrder.filter(component => Object.hasOwn(components, component.toLowerCase())),
         concentration: [concentration ? 'yes' : 'no'], ritual: [ritual ? 'yes' : 'no'],
     }
     return {
@@ -98,6 +100,7 @@ export function searchSpells(available: Spell[], state: SpellbookState, schoolLa
     const selectedSources = new Set(spellSourceSelection(available, state).selected)
     const filters = (Object.entries(state.filters) as [Group, string[]][]).filter(([key]) => key !== 'source' && key !== 'edition')
     return available.filter(spell => selectedSources.has(spell.source) && spell.name.toLowerCase().includes(query) && filters.every(([key, values]) => {
+        if (key === 'concentration' || key === 'ritual') return !spellFlagFilterEnabled(values) || spell[key]
         const matches = (value: string) => spell.facets[key].includes(value)
         return !values.length || (key === 'components' ? values.every(matches) : values.some(matches))
     })).sort((a, b) => {

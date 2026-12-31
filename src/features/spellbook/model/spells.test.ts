@@ -21,11 +21,19 @@ describe('spellbook', () => {
 
     it('matches any school but requires all chosen components and respects source restrictions', () => {
         const results = searchSpells(spells, { ...initialBook, filters: {
-            school: ['V', 'C'], source: ['PHB'], components: ['V', 'M'], ritual: ['no'],
+            school: ['V', 'C'], source: ['PHB'], components: ['V', 'M'],
         } }, String)
         expect(results.map(spell => spell.id)).toContain('fireball|phb')
-        expect(results.every(spell => spell.source === 'PHB' && spell.components.v && spell.components.m && !spell.ritual)).toBe(true)
+        expect(results.every(spell => spell.source === 'PHB' && spell.components.v && spell.components.m)).toBe(true)
         expect(selectedSpells(['fireball|phb', 'shield|phb']).map(spell => spell.level)).toEqual([1, 3])
+    })
+
+    it('applies affirmative spell flags and treats legacy No and mixed selections as unrestricted', () => {
+        const available = selectedSpells(['detect magic|phb', 'alarm|phb', 'hold person|phb', 'fireball|phb'])
+        const filtered = searchSpells(available, { ...initialBook, filters: { concentration: ['yes'], ritual: ['yes'] } }, String)
+        expect(filtered.map(spell => spell.id)).toEqual(['detect magic|phb'])
+        const legacy = searchSpells(available, { ...initialBook, filters: { concentration: ['no'], ritual: ['yes', 'no'] } }, String)
+        expect(legacy).toEqual(searchSpells(available, initialBook, String))
     })
 
     it('round trips profile data without allowing duplicate spells', () => {

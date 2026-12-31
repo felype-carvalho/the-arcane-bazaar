@@ -137,11 +137,11 @@ describe('interface language', () => {
     })
 
     it('localizes structured numeric costs and source tooltips without translating publication names', async () => {
-        render(<><ItemInformationValue field="Personal Travel Cost" value="1,200.5 GP per mile per passenger" /><SourceChip source="PHB" /></>)
+        render(<><ItemInformationValue field="Personal Travel Cost" value="1,200.5 GP per mile per passenger" /><SourceChip source="XPHB" /></>)
         await act(() => changeLanguage('pt-BR'))
         expect(document.body).toHaveTextContent('1.200,5 PO por 1 milha por passageiro')
-        fireEvent.mouseEnter(screen.getByText("PHB'14"))
-        expect(screen.getByRole('tooltip')).toHaveTextContent("Fonte: Player's Handbook (2014)")
+        fireEvent.mouseEnter(screen.getByText("PHB'24"))
+        expect(screen.getByRole('tooltip')).toHaveTextContent("Fonte: 5.5e – Player's Handbook (2024)")
     })
 
     it('preserves filter values while translating their labels', async () => {

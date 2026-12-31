@@ -49,6 +49,7 @@ function isSourceGroup(group: string): group is SourceGroup {
 
 function createSourceRegistry(entries: SourceEntry[]): {
   definitions: readonly SourceDefinition[]
+  definitionsBySource: ReadonlyMap<string, SourceDefinition>
   names: ReadonlyMap<string, string>
 } {
   const definitionsBySource = new Map<string, SourceDefinition>()
@@ -85,7 +86,7 @@ function createSourceRegistry(entries: SourceEntry[]): {
     return publishedComparison || left.source.localeCompare(right.source, 'en-US', { sensitivity: 'base' })
   })
 
-  return { definitions, names }
+  return { definitions, definitionsBySource, names }
 }
 
 const SOURCE_REGISTRY = createSourceRegistry([...books.book, ...adventures.adventure, ...ADDITIONAL_SOURCE_ENTRIES])
@@ -99,4 +100,8 @@ export const SOURCES_BY_EDITION: Readonly<Record<SourceEdition, readonly SourceD
 
 export function getSourceName(source: string): string | undefined {
   return SOURCE_REGISTRY.names.get(normalizeSource(source))
+}
+
+export function getSourceDefinition(source: string): SourceDefinition | undefined {
+    return SOURCE_REGISTRY.definitionsBySource.get(normalizeSource(source))
 }

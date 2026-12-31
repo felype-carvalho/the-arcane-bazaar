@@ -15,7 +15,7 @@ import { RarityBadge, TypeMark } from './ItemBadges'
 import { ItemCategories } from './ItemCategories'
 import { ItemImageViewer } from './ItemImageViewer'
 import { ItemInformationValue } from './ItemInformationValue'
-import { SourceChip } from './SourceChip'
+import { formatSourceDescription, SourceChip } from './SourceChip'
 import '@fontsource/inter/latin-400-italic.css'
 
 const sectionHeadingClass = 'mb-[14px] font-display text-sm font-semibold tracking-[0.06em] text-gold-bright'
@@ -98,7 +98,7 @@ function DescriptionTable({ block, translate }: { block: Extract<ItemDescription
             {block.columns.length > 0 && <thead className="bg-panel-strong text-gold-bright"><tr>
                 {block.columns.map((column, index) => <th key={index} scope="col" className={`min-w-[30px] border-b border-border px-4 py-2.5 font-semibold ${isPreservedCatalogText(column) ? 'whitespace-nowrap' : ''}`}><MeasurementTableHeading text={translate(column)} /></th>)}
             </tr></thead>}
-            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-border even:bg-surface last:border-b-0">
+            <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-border last:border-b-0">
                 {row.map((cell, cellIndex) => <td key={cellIndex} className={`min-w-[30px] px-4 py-2.5 text-cream ${isPreservedCatalogText(cell) ? 'whitespace-nowrap' : ''}`}>{tableMeasurement(cell, block.columns[cellIndex] ?? '') ? <MeasurementValue measurement={tableMeasurement(cell, block.columns[cellIndex] ?? '')!} /> : <MeasurementText text={translate(cell)} context={row.join(' ')} />}</td>)}
             </tr>)}</tbody>
         </table>
@@ -189,7 +189,7 @@ export function ItemModal({ item: originalItem, configurationSummary, selectedVa
                     <button className="icon-button shrink-0" onClick={onClose} aria-label={t("item.closeSheet")}><X size={24} /></button>
                 </header>
                 <div className="arcane-scrollbar grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] overflow-y-auto max-[900px]:grid-cols-[minmax(0,1fr)]">
-                    <aside className={`flex min-w-0 flex-col gap-[22px] border-r border-[#80662c] bg-catalog px-7 pb-7 max-[900px]:border-r-0 max-[900px]:border-b max-[601px]:px-5 ${hasItemImage ? '' : 'pt-7 max-[601px]:pt-5'}`} aria-label={t("item.summary")}>
+                    <aside className={`flex min-w-0 flex-col gap-[22px] border-r border-[#80662c] bg-catalog bg-[linear-gradient(rgb(255_255_255/1.5%)_1px,transparent_1px)] bg-size-[100%_56px] px-7 pb-7 max-[900px]:border-r-0 max-[900px]:border-b max-[601px]:px-5 ${hasItemImage ? '' : 'pt-7 max-[601px]:pt-5'}`} aria-label={t("item.summary")}>
                         {hasItemImage && <figure className="relative -mx-7 max-[601px]:-mx-5">
                             <button ref={thumbnailRef} type="button" className="block w-full cursor-zoom-in bg-app" aria-label={t("images.open", { name: item.name })} onClick={() => setActiveImageIndex(0)}>
                                 <img className="block h-[340px] w-full object-contain p-4 max-[900px]:h-[190px] max-[601px]:p-3" src={images[0].src} width={images[0].width} height={images[0].height} alt={item.name} onError={() => setImageFailed(true)} />
@@ -217,7 +217,7 @@ export function ItemModal({ item: originalItem, configurationSummary, selectedVa
                             <h3 className={sectionHeadingClass}>{t("filters.source")}</h3><div className="flex items-center gap-3 whitespace-nowrap [&_.source-chip]:text-xs!">
                                 <BookOpen className="shrink-0 text-gold" aria-hidden="true" />
                                 {(sourceName || sourcePage != null) && <span className="flex min-w-0 items-center gap-1 text-[13px] leading-[1.6] italic">
-                                    {sourceName && <Tooltip content={sourceName}><span className="min-w-0 overflow-hidden text-ellipsis">{sourceName}</span></Tooltip>}
+                                    {sourceName && <Tooltip content={t("item.sourceTitle", { name: formatSourceDescription(item.source) })}><span className="min-w-0 overflow-hidden text-ellipsis">{sourceName}</span></Tooltip>}
                                     {sourceName && sourcePage != null && <span aria-hidden="true">-</span>}
                                     {sourcePage != null && <span className="shrink-0">{t("item.sourcePage")} {sourcePage}</span>}
                                 </span>}

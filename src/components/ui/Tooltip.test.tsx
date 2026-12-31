@@ -44,6 +44,12 @@ describe('shared tooltip', () => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     })
 
+    it('keeps tooltips inside the open dialog that contains the trigger', () => {
+        render(<dialog open aria-label="Filters"><Tooltip content="Publication"><button>Source</button></Tooltip></dialog>)
+        fireEvent.focus(screen.getByRole('button', { name: 'Source' }))
+        expect(screen.getByRole('dialog', { name: 'Filters' })).toContainElement(screen.getByRole('tooltip'))
+    })
+
     it('supports focus and optional tap, consumes Escape before a parent and dismisses outside', () => {
         const parentEscape = vi.fn()
         render(<div onKeyDown={parentEscape}><Tooltip content="Details" openOnClick><button>Info</button></Tooltip></div>)

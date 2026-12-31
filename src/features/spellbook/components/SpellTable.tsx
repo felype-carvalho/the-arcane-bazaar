@@ -1,5 +1,5 @@
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Diamond, ScrollText, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { TableSortHeader } from '@/components/ui/TableSortHeader'
 import { SourceChip } from '@/features/catalog/components/item/SourceChip'
 import type { Spell } from '../model/spells'
@@ -16,7 +16,7 @@ interface SpellTableProps {
 }
 
 export function SpellTable({ rows, book, change, toggle }: SpellTableProps) {
-    const { label, time } = useSpellLabels()
+    const { label, level, time } = useSpellLabels()
     const selected = new Set(book.selectedSpellIds)
     const count = rows.filter(row => selected.has(row.id)).length
 
@@ -28,10 +28,10 @@ export function SpellTable({ rows, book, change, toggle }: SpellTableProps) {
 
     return (
         <div className="arcane-scrollbar min-h-0 flex-1 overflow-auto">
-            <table className="w-full border-collapse text-left max-sm:[&_td]:px-2! max-sm:[&_.table-sort]:px-2">
+            <table className="w-full border-collapse text-left max-sm:[&_td]:px-1.5! max-sm:[&_:is(.table-sort,.table-heading)]:px-1.5! max-sm:[&_:is(.table-sort,.table-heading)]:tracking-normal!">
                 <thead className="sticky top-0 z-10 bg-panel-strong shadow-[0_1px_0_var(--color-border)]">
                     <tr>
-                        <th scope="col" className="w-10 px-3">
+                        <th scope="col" className="w-10 px-3 max-sm:w-8 max-sm:px-1.5">
                             <Checkbox aria-label={label('page')} disabled={!rows.length}
                                 indeterminate={count > 0 && count < rows.length}
                                 checked={!!count && count === rows.length} onChange={() => toggle(rows.map(row => row.id))} />
@@ -39,31 +39,30 @@ export function SpellTable({ rows, book, change, toggle }: SpellTableProps) {
                         {heading('name', 'w-full')}
                         {heading('level')}
                         {heading('school', 'hidden sm:table-cell')}
+                        <th scope="col"><span className="table-heading">{label('components')}</span></th>
                         {heading('time', 'hidden md:table-cell')}
-                        <th scope="col" className="w-12"><span className="sr-only">{label('view')}</span></th>
+                        <th scope="col" className="w-12"><span className="table-heading">{label('action')}</span></th>
                     </tr>
                 </thead>
                 <tbody>{rows.map(spell => {
                     const checked = selected.has(spell.id)
+                    const components = [...spell.facets.components, spell.concentration && label('concentration'), spell.ritual && label('ritual')]
+                        .filter(Boolean).join(', ')
                     return (
                         <tr key={spell.id} onClick={() => toggle([spell.id])} className={`catalog-row cursor-pointer ${checked ? 'selected' : ''}`}>
                             <td className="px-3!">
                                 <Checkbox aria-label={spell.name + ' ' + spell.source} checked={checked}
                                     onClick={event => event.stopPropagation()} onChange={() => toggle([spell.id])} />
                             </td>
-                            <td>
+                            <td className="max-sm:wrap-anywhere">
                                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <SpellName spell={spell} />
-                                    <span className="inline-flex items-center gap-1.5">
-                                        <SourceChip source={spell.source} />
-                                        <span className="text-[10px] text-muted">{spell.facets.edition[0]}</span>
-                                        {spell.concentration && <Diamond className="text-gold" size={13} aria-label={label('concentration')} />}
-                                        {spell.ritual && <ScrollText className="text-gold" size={13} aria-label={label('ritual')} />}
-                                    </span>
+                                    <SourceChip source={spell.source} />
                                 </span>
                             </td>
-                            <td className="font-display text-xs font-semibold text-gold-bright">{spell.level || label('cantrip')}</td>
+                            <td className="font-display text-xs font-semibold text-gold-bright">{level(spell.level)}</td>
                             <td className="hidden sm:table-cell"><SchoolBadge school={spell.school} /></td>
+                            <td className="text-xs text-cream">{components || '—'}</td>
                             <td className="hidden text-[12px] font-semibold text-cream md:table-cell">{time(spell)}</td>
                             <td className="px-2!"><ViewSpell spell={spell} /></td>
                         </tr>
