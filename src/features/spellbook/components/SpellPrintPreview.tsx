@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/Checkbox'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Printer } from 'lucide-react'
@@ -51,8 +52,8 @@ export function SpellPrintPreview({ spells, close }: { spells: Spell[]; close: (
     const pages = layout?.pages ?? []
     return <Overlay title={label('preview')} close={close}>
         <div className="flex w-[850px] max-w-[94vw] flex-wrap items-center justify-center gap-3 p-3 text-xs">
-            <label><input type="checkbox" checked={marks} onChange={() => setMarks(!marks)} /> {label('marks')}</label>
-            <label><input type="checkbox" checked={mono} onChange={() => setMono(!mono)} /> {label('mono')}</label>
+            <label className="inline-flex items-center gap-2"><Checkbox checked={marks} onChange={event => setMarks(event.currentTarget.checked)} /> {label('marks')}</label>
+            <label className="inline-flex items-center gap-2"><Checkbox checked={mono} onChange={event => setMono(event.currentTarget.checked)} /> {label('mono')}</label>
             <button className="icon-button" disabled={!page} onClick={() => setPage(page - 1)} aria-label="−"><ChevronLeft size={15} /></button>
             {pages.length ? page + 1 : 0} / {pages.length}
             <button className="icon-button" disabled={page + 1 >= pages.length} onClick={() => setPage(page + 1)} aria-label="+"><ChevronRight size={15} /></button>

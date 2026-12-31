@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/Checkbox'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
@@ -118,9 +119,9 @@ function CatalogSourceOptions({ options, selectedSources, onSelect, onSetAll, on
             const count = entries.filter(({ code }) => selectedSources.has(code)).length
             return (
                 <SourceDisclosure key={edition} title={edition} edition control={onSetEdition && (
-                    <input type="checkbox" className="arcane-checkbox shrink-0" aria-label={edition}
+                    <Checkbox aria-label={edition}
                         checked={count === entries.length}
-                        ref={node => { if (node) node.indeterminate = count > 0 && count < entries.length }}
+                        indeterminate={count > 0 && count < entries.length}
                         onChange={event => onSetEdition(entries.map(({ source }) => source), event.currentTarget.checked)} />
                 )}>
                     {groups.map(({ group, sources }) => (

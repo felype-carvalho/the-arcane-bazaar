@@ -1,5 +1,6 @@
+import { Checkbox } from '@/components/ui/Checkbox'
 import { useId, useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { RARITIES } from '../../model/filtering'
 import type { Rarity } from '../../types'
@@ -22,15 +23,7 @@ export function RarityFilterSection({ options, selected, onToggle, defaultOpen =
     const renderOption = (rarity: Rarity, showScale: boolean) => (
         <label key={rarity} className={`relative flex min-h-8 min-w-0 cursor-pointer items-center gap-2.5 text-xs transition-colors filter-${rarity.toLowerCase().replaceAll(' ', '-')} ${selected.includes(rarity) ? 'bg-current/15 hover:bg-current/20 focus-within:bg-current/20' : 'hover:bg-white/5 focus-within:bg-white/5'} ${showScale ? 'pl-5 pr-2' : 'justify-center rounded-sm'}`}>
             {showScale && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-current" />}
-            <span className="relative flex size-4 shrink-0 items-center justify-center">
-                <input
-                    type="checkbox"
-                    checked={selected.includes(rarity)}
-                    onChange={() => onToggle(rarity)}
-                    className="peer m-0 size-4 shrink-0 cursor-pointer appearance-none rounded-[3px] border border-current bg-panel-strong text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
-                />
-                <Check aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute size-3 opacity-0 peer-checked:opacity-100" />
-            </span>
+            <Checkbox checked={selected.includes(rarity)} onChange={() => onToggle(rarity)} />
             <span>{label(rarity)}</span>
         </label>
     )

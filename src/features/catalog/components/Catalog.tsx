@@ -199,20 +199,24 @@ export function Catalog({ selectedSources = ALL_SOURCE_CODES, settingsReady = tr
         if (window.innerWidth < 1280) setDetailsOpen(true)
     }
 
-    const selectSource = (source: string) => {
+    const updateSources = (sources: readonly string[], selected?: boolean) => {
         markPreferenceChange()
         setFilters((current) => {
-            const normalizedSource = normalizeSource(source)
             const availableSources = availableFilterOptions.sources
-            const selectedSources = new Set(current.sources.map(normalizeSource))
-            const explicitSelection = current.noSourcesSelected || selectedSources.size > 0
-            const sources = explicitSelection ? availableSources.filter((code) => selectedSources.has(code)) : availableSources
-            const nextSources = sources.includes(normalizedSource)
-                ? sources.filter((code) => code !== normalizedSource)
-                : [...sources, normalizedSource]
+            const savedSources = new Set(current.sources.map(normalizeSource))
+            const explicitSelection = current.noSourcesSelected || savedSources.size > 0
+            const selection = new Set(explicitSelection ? availableSources.filter(code => savedSources.has(code)) : availableSources)
+            for (const source of sources) {
+                const code = normalizeSource(source)
+                if (selected ?? !selection.has(code)) selection.add(code)
+                else selection.delete(code)
+            }
+            const nextSources = availableSources.filter(code => selection.has(code))
             return updateSourceFilter(current, nextSources.length === availableSources.length ? 'all' : nextSources)
         })
     }
+
+    const selectSource = (source: string) => updateSources([source])
 
     const setAllSources = (selected: boolean) => {
         markPreferenceChange()
@@ -235,7 +239,7 @@ export function Catalog({ selectedSources = ALL_SOURCE_CODES, settingsReady = tr
         <>
             <div className="flex min-h-0 flex-1">
                 <div className="hidden w-[270px] shrink-0 border-r border-border lg:block">
-                    <FilterPanel filters={filters} availableRarities={availableFilterOptions.rarities} availableCategories={availableFilterOptions.categories} availableSources={availableFilterOptions.sources} onSearch={(search) => { markPreferenceChange(); setFilters((current) => ({ ...current, search })) }} onTypeSelect={selectType} onToggle={toggleFilter} onCategorySelect={selectCategory} onSourceSelect={selectSource} onSetAllSources={setAllSources} onClear={() => { markPreferenceChange(); setFilters(INITIAL_FILTERS) }} />
+                    <FilterPanel filters={filters} availableRarities={availableFilterOptions.rarities} availableCategories={availableFilterOptions.categories} availableSources={availableFilterOptions.sources} onSearch={(search) => { markPreferenceChange(); setFilters((current) => ({ ...current, search })) }} onTypeSelect={selectType} onToggle={toggleFilter} onCategorySelect={selectCategory} onSourceSelect={selectSource} onSetAllSources={setAllSources} onSetSourceEdition={updateSources} onClear={() => { markPreferenceChange(); setFilters(INITIAL_FILTERS) }} />
                 </div>
 
                 <main className="flex min-w-0 flex-1 flex-col bg-catalog">
@@ -265,7 +269,7 @@ export function Catalog({ selectedSources = ALL_SOURCE_CODES, settingsReady = tr
 
             {filtersOpen && (
                 <div className="drawer-backdrop lg:hidden" onMouseDown={(event) => { if (event.currentTarget === event.target) setFiltersOpen(false) }}>
-                    <div className="drawer left"><FilterPanel filters={filters} availableRarities={availableFilterOptions.rarities} availableCategories={availableFilterOptions.categories} availableSources={availableFilterOptions.sources} onSearch={(search) => { markPreferenceChange(); setFilters((current) => ({ ...current, search })) }} onTypeSelect={selectType} onToggle={toggleFilter} onCategorySelect={selectCategory} onSourceSelect={selectSource} onSetAllSources={setAllSources} onClear={() => { markPreferenceChange(); setFilters(INITIAL_FILTERS) }} onClose={() => setFiltersOpen(false)} /></div>
+                    <div className="drawer left"><FilterPanel filters={filters} availableRarities={availableFilterOptions.rarities} availableCategories={availableFilterOptions.categories} availableSources={availableFilterOptions.sources} onSearch={(search) => { markPreferenceChange(); setFilters((current) => ({ ...current, search })) }} onTypeSelect={selectType} onToggle={toggleFilter} onCategorySelect={selectCategory} onSourceSelect={selectSource} onSetAllSources={setAllSources} onSetSourceEdition={updateSources} onClear={() => { markPreferenceChange(); setFilters(INITIAL_FILTERS) }} onClose={() => setFiltersOpen(false)} /></div>
                 </div>
             )}
 

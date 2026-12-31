@@ -19,6 +19,7 @@
     "spell.cantrip": "Cantrip",
     "spell.class": "Class",
     "spell.school": "School",
+    "spell.description": "Spell Description",
     "spell.time": "Casting time",
     "spell.range": "Range",
     "spell.duration": "Duration",

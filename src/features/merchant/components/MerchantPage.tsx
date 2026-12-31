@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/Checkbox'
 import { AdjustmentBreakdown } from '@/features/catalog/components/pricing/AdjustmentBreakdown'
 import { PricingHelp } from '@/features/catalog/components/pricing/PricingHelp'
 import { pricingAdjustments } from '@/features/catalog/model/pricing'
@@ -468,11 +469,11 @@ export function MerchantPage() {
             {merchant && settingsOpen && <ModalDialog inactive={pendingAction?.type === 'removeModifier' && Boolean(confirmationMessage)} title={t('merchant.settings')} titleId="merchant-settings-title" eyebrow={t('merchant.information')} icon={<Settings size={20} />} onClose={() => setSettingsOpen(false)}>
                 <PricingModifierFields modifiers={merchant.modifiers} setModifiers={(update) => change({ modifiers: typeof update === 'function' ? update(merchant.modifiers) : update })} onRemoveModifier={(id) => requestConfirmation({ type: 'removeModifier', id })} />
                 <label className="mt-4 flex items-center gap-2 text-sm text-gold">
-                    <input type="checkbox" checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />
+                    <Checkbox checked={merchant.showCash} onChange={(event) => change({ showCash: event.target.checked })} />
                     {t('merchant.showCash')}
                 </label>
                 <label className="mt-3 flex items-center gap-2 text-sm text-gold">
-                    <input type="checkbox" checked={merchant.showSellingPrices ?? false} onChange={(event) => change({ showSellingPrices: event.target.checked })} />
+                    <Checkbox checked={merchant.showSellingPrices ?? false} onChange={(event) => change({ showSellingPrices: event.target.checked })} />
                     {t('merchant.showSellingPrices')}
                 </label>
             </ModalDialog>}

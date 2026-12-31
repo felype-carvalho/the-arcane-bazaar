@@ -19,6 +19,7 @@
     "spell.cantrip": "Truque",
     "spell.class": "Classe",
     "spell.school": "Escola",
+    "spell.description": "Descrição da Magia",
     "spell.time": "Tempo de Conjuração",
     "spell.range": "Alcance",
     "spell.duration": "Duração",

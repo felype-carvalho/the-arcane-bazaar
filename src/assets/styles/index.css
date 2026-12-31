@@ -77,23 +77,6 @@ button:disabled { cursor: not-allowed; }
 .field option { color: var(--color-cream); background: #202135; }
 .field-label, .eyebrow { display: block; font-family: var(--font-display); font-size: 9px; text-transform: uppercase; letter-spacing: .13em; color: var(--color-muted); }
 
-.arcane-checkbox {
-  appearance: none;
-  display: grid;
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-  place-content: center;
-  border: 1px solid #7c7890;
-  border-radius: 1px;
-  background: #f2f0e9;
-}
-.arcane-checkbox::before { content: ""; width: 7px; height: 7px; transform: scale(0); background: #6b3eb9; transition: transform 120ms ease; box-shadow: inset 1px 1px rgb(255 255 255 / 25%); }
-.arcane-checkbox:checked { border-color: #b7913b; background: #ede2c1; }
-.arcane-checkbox:checked::before { transform: scale(1); }
-.arcane-checkbox:indeterminate::before { height: 2px; transform: scale(1); background: var(--color-gold); }
-.arcane-checkbox:focus-visible { outline: 2px solid #ddb94c; outline-offset: 2px; }
-
 .category-chip {
   display: inline-flex;
   min-height: 30px;

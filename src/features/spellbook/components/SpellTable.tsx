@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/Checkbox'
 import { Diamond, ScrollText, Search } from 'lucide-react'
 import { TableSortHeader } from '@/components/ui/TableSortHeader'
 import { SourceChip } from '@/features/catalog/components/item/SourceChip'
@@ -31,8 +32,8 @@ export function SpellTable({ rows, book, change, toggle }: SpellTableProps) {
                 <thead className="sticky top-0 z-10 bg-panel-strong shadow-[0_1px_0_var(--color-border)]">
                     <tr>
                         <th scope="col" className="w-10 px-3">
-                            <input type="checkbox" className="arcane-checkbox" aria-label={label('page')} disabled={!rows.length}
-                                ref={node => { if (node) node.indeterminate = count > 0 && count < rows.length }}
+                            <Checkbox aria-label={label('page')} disabled={!rows.length}
+                                indeterminate={count > 0 && count < rows.length}
                                 checked={!!count && count === rows.length} onChange={() => toggle(rows.map(row => row.id))} />
                         </th>
                         {heading('name', 'w-full')}
@@ -47,7 +48,7 @@ export function SpellTable({ rows, book, change, toggle }: SpellTableProps) {
                     return (
                         <tr key={spell.id} onClick={() => toggle([spell.id])} className={`catalog-row cursor-pointer ${checked ? 'selected' : ''}`}>
                             <td className="px-3!">
-                                <input type="checkbox" className="arcane-checkbox" aria-label={spell.name + ' ' + spell.source} checked={checked}
+                                <Checkbox aria-label={spell.name + ' ' + spell.source} checked={checked}
                                     onClick={event => event.stopPropagation()} onChange={() => toggle([spell.id])} />
                             </td>
                             <td>

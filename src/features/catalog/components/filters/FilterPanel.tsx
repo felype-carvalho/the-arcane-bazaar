@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/Checkbox'
 import { useInterfaceTranslation } from '@/app/i18n'
 import { useEffect, useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -29,11 +30,11 @@ interface FilterPanelControls {
 }
 
 type FilterPanelProps = FilterPanelControls & (
-    | { layout?: 'catalog'; onSetAllSources: (selected: boolean) => void }
-    | { layout: 'merchant'; onSetAllSources?: never }
+    | { layout?: 'catalog'; onSetAllSources: (selected: boolean) => void; onSetSourceEdition?: (sources: readonly string[], selected: boolean) => void }
+    | { layout: 'merchant'; onSetAllSources?: never; onSetSourceEdition?: never }
 )
 
-export function FilterPanel({ layout = 'catalog', filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onSetAllSources, onClear, onClose }: FilterPanelProps) {
+export function FilterPanel({ layout = 'catalog', filters, availableRarities, availableCategories, availableSources, onSearch, onTypeSelect, onToggle, onCategorySelect, onSourceSelect, onSetAllSources, onSetSourceEdition, onClear, onClose }: FilterPanelProps) {
     const { t } = useInterfaceTranslation()
     const merchantLayout = layout === 'merchant'
     const categorySection = <CategoryFilterSection key="category" options={availableCategories} selected={filters.categories} onSelect={onCategorySelect} itemType={filters.types[0] ?? 'Common'} />
@@ -52,7 +53,7 @@ export function FilterPanel({ layout = 'catalog', filters, availableRarities, av
             <FilterGroupSection title={t("filters.type")} group="types" options={TYPES} selected={filters.types} onToggle={onToggle} onSingleSelect={(value) => onTypeSelect(value as ItemType)} selectionMode="single" showTypeMarks defaultOpen />
             <div className={merchantLayout ? "grid gap-x-6 md:grid-cols-2" : "contents"}>
                 {merchantLayout ? [categorySection, raritySection] : [raritySection, categorySection]}
-                <SourceFilterSection options={availableSources} selected={filters.sources} noSourcesSelected={filters.noSourcesSelected} onSelect={onSourceSelect} onSetAll={onSetAllSources} />
+                <SourceFilterSection options={availableSources} selected={filters.sources} noSourcesSelected={filters.noSourcesSelected} onSelect={onSourceSelect} onSetAll={onSetAllSources} onSetEdition={onSetSourceEdition} />
                 {/* <FilterGroupSection title="Availability" group="availabilities" options={AVAILABILITIES} selected={filters.availabilities} onToggle={onToggle} /> */}
             </div>
         </FilterSidebar>
@@ -84,13 +85,12 @@ function FilterGroupSection({ title, group, options, selected, onToggle, onSingl
                 <label key={option} className={selectionMode === 'single'
                     ? `relative flex min-h-9 cursor-pointer items-center justify-center px-2 transition-[background-color,filter] first:border-r first:border-border motion-reduce:transition-none ${selected.includes(option) ? option === 'Magic' ? 'bg-violet-400/15 shadow-[inset_0_0_0_1px_var(--color-violet-400)]' : 'bg-slate-400/15 shadow-[inset_0_0_0_1px_var(--color-slate-400)]' : 'brightness-50 shadow-[inset_0_2px_6px_#00000080] hover:bg-white/5 hover:brightness-75 focus-within:brightness-100'}`
                     : 'group flex cursor-pointer items-center gap-2.5 text-xs text-cream transition-colors hover:text-gold-bright'}>
-                    <input
-                        type={selectionMode === 'single' ? 'radio' : 'checkbox'}
-                        name={selectionMode === 'single' ? `filter-${group}-${instanceId}` : undefined}
-                        checked={selected.includes(option)}
-                        onChange={() => selectionMode === 'single' ? onSingleSelect?.(option) : onToggle(group, option)}
-                        className={selectionMode === 'single' ? 'peer sr-only' : 'arcane-checkbox'}
-                    />
+                    {selectionMode === 'single' ? (
+                        <input type="radio" name={`filter-${group}-${instanceId}`} checked={selected.includes(option)}
+                            onChange={() => onSingleSelect?.(option)} className="peer sr-only" />
+                    ) : (
+                        <Checkbox checked={selected.includes(option)} onChange={() => onToggle(group, option)} />
+                    )}
                     {showTypeMarks
                         ? <TypeMark type={option as ItemType} />
                         : <span className={colorize ? `filter-${option.toLowerCase().replaceAll(' ', '-')}` : ''}>{label(option)}</span>}

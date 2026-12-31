@@ -23,7 +23,7 @@ export function FilterSidebar({ regionLabel, searchLabel, placeholder, search, o
                 <h2 className="font-display text-sm uppercase tracking-[0.14em] text-gold">{t('catalog.filters')}</h2>
                 {onClose && <button type="button" className="icon-button" onClick={onClose} aria-label={t('filters.close')}><X size={18} /></button>}
             </div>}
-            <div className="arcane-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div className="arcane-scrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-4">
                 <label className="relative block">
                     <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-violet-300" size={15} />
                     <span className="sr-only">{searchLabel}</span>
